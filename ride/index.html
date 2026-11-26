@@ -10,8 +10,8 @@
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<script src="leaflet/leaflet.js"></script>
 <style>
 /* VOICE: ไมล์จักรยานโปร อ่านง่ายขณะปั่น ตัวเลขใหญ่ ปุ่มใหญ่
    IDEA: หน้าปัดไมล์ + ถนนยางมะตอย + สีเสื้อแข่ง
@@ -542,19 +542,23 @@ $('#cHr').onclick=()=>sens.hr?toast('เชื่อมต่อ '+sens.hr+' อ
 
 /* ---------- map ---------- */
 let map,meMk,trackLine,routeLine,destMk,tiles,follow=true,pickMode=false,nav=null,plan=null;
-const TILES={dark:['https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png','© OpenStreetMap © CARTO'],light:['https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png','© OpenStreetMap © CARTO'],osm:['https://tile.openstreetmap.org/{z}/{x}/{y}.png','© OpenStreetMap']};
-function initMap(){if(map||!window.L)return;
+const TILES={dark:['https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png','© OpenStreetMap © CARTO'],light:['https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png','© OpenStreetMap © CARTO'],osm:['https://tile.openstreetmap.org/{z}/{x}/{y}.png','© OpenStreetMap'],esri:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}','© Esri, OpenStreetMap']};
+const TORDER=['dark','light','osm','esri'];let tileErr=0,tileOk=0,tileTry=0;
+function initMap(){if(map)return;if(!window.L){$('#map').innerHTML='<div class="empty" style="padding-top:40vh">โหลดแผนที่ไม่ได้ ตรวจสอบอินเทอร์เน็ต แล้วปิด-เปิดแอปใหม่</div>';return}
   map=L.map('map',{zoomControl:false}).setView(lastFix?lastFix.ll:[14.88,103.49],lastFix?16:12);
   setTiles();
   trackLine=L.polyline(R?R.pts.map(p=>[p[0],p[1]]):[],{color:'#ff5b24',weight:5,opacity:.95}).addTo(map);
   map.on('dragstart',()=>{follow=false;$('#mFollow').classList.remove('on')});
   map.on('click',e=>{if(!pickMode)return;pickMode=false;$('#mPick').classList.remove('on');setDest({lat:e.latlng.lat,lng:e.latlng.lng,name:'จุดที่ปักหมุด'})});
   if(lastFix)updateMe(lastFix.ll)}
-function setTiles(){if(!map)return;if(tiles)map.removeLayer(tiles);const t=TILES[S.mapStyle]||TILES.dark;tiles=L.tileLayer(t[0],{attribution:t[1],maxZoom:19,subdomains:'abcd'}).addTo(map)}
+function setTiles(){if(!map)return;if(tiles)map.removeLayer(tiles);const t=TILES[S.mapStyle]||TILES.dark;tileErr=tileOk=0;
+  tiles=L.tileLayer(t[0],{attribution:t[1],maxZoom:19,subdomains:'abcd'}).addTo(map);
+  tiles.on('tileload',()=>tileOk++);
+  tiles.on('tileerror',()=>{tileErr++;if(tileErr>=6&&tileOk===0&&tileTry<TORDER.length-1){tileTry++;S.mapStyle=TORDER[(TORDER.indexOf(S.mapStyle)+1)%TORDER.length];saveSet();toast('เปลี่ยนไปใช้แผนที่สำรอง');setTiles()}})}
 function updateMe(ll){if(!map)return;if(!meMk)meMk=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:1000}).addTo(map);else meMk.setLatLng(ll);if(follow)map.setView(ll,Math.max(map.getZoom(),15),{animate:true})}
 $('#mFollow').onclick=()=>{follow=true;$('#mFollow').classList.add('on');if(lastFix&&map)map.setView(lastFix.ll,16)};
 $('#mPick').onclick=()=>{pickMode=!pickMode;$('#mPick').classList.toggle('on',pickMode);if(pickMode)toast('แตะบนแผนที่เพื่อเลือกปลายทาง')};
-$('#mStyle').onclick=()=>{const o=['dark','light','osm'];S.mapStyle=o[(o.indexOf(S.mapStyle)+1)%3];saveSet();setTiles()};
+$('#mStyle').onclick=()=>{S.mapStyle=TORDER[(TORDER.indexOf(S.mapStyle)+1)%TORDER.length];tileTry=0;saveSet();setTiles();toast('แผนที่: '+({dark:'มืด',light:'สว่าง',osm:'OpenStreetMap',esri:'Esri'})[S.mapStyle])};
 $('#sForm').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(!q)return;const box=$('#qRes');box.innerHTML='<div class="qi mute">กำลังค้นหา…</div>';
   try{let u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=th&countrycodes=th&q='+encodeURIComponent(q);
     if(lastFix){const[a,b]=lastFix.ll;u+=`&viewbox=${b-.8},${a+.8},${b+.8},${a-.8}`}

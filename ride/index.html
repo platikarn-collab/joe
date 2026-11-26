@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101215">
+<meta name="mobile-web-app-capable" content="yes">
+<title>JOE Ride</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* VOICE: ไมล์จักรยานโปร อ่านง่ายขณะปั่น ตัวเลขใหญ่ ปุ่มใหญ่
+   IDEA: หน้าปัดไมล์ + ถนนยางมะตอย + สีเสื้อแข่ง
+   COLOUR: ยางมะตอย / ส้มสัญญาณ / เขียวโซนดี  (มีธีมสว่างสำหรับกลางแดด)
+   TYPE: Barlow Condensed (ตัวเลข) + IBM Plex Sans Thai */
+:root{--bg:#101215;--panel:#1a1d22;--panel2:#22262c;--line:#2c3138;--ink:#f3f3ef;--mute:#8d939c;--acc:#ff5b24;--acc2:#ff8a3d;--ok:#35d98a;--warn:#ffc53d;--bad:#ff4d5e;--blue:#3aa8ff;--tab:72px;color-scheme:dark}
+:root[data-theme=light]{--bg:#eef0f2;--panel:#fff;--panel2:#f4f5f7;--line:#dcdfe3;--ink:#111316;--mute:#5d646d;--acc:#e8470f;--acc2:#ff6a1f;--ok:#0f9d58;--warn:#c98a00;--bad:#d92335;--blue:#0a74d1;color-scheme:light}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.num{font-family:"Barlow Condensed",system-ui,sans-serif;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.mute{color:var(--mute)}
+.hide{display:none!important}
+.view{display:none;padding:calc(env(safe-area-inset-top) + 10px) 14px calc(var(--tab) + env(safe-area-inset-bottom) + 16px);max-width:640px;margin:0 auto}
+.view.on{display:block}
+/* top */
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.brand{font:700 26px/1 "Barlow Condensed",system-ui,sans-serif;letter-spacing:.02em}.brand span{color:var(--acc);margin-left:3px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.chip{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-size:13px;white-space:nowrap}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.chip.ok i{background:var(--ok)}.chip.warn i{background:var(--warn)}.chip.bad i{background:var(--bad)}
+/* gauge */
+.gauge{position:relative;width:min(78vw,300px);aspect-ratio:1;margin:0 auto -18px}
+.gauge svg{width:100%;height:100%;display:block}
+.gauge .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:6px}
+.gauge .spd{font-size:clamp(88px,26vw,118px);line-height:.85}
+.gauge .u{font-size:14px;color:var(--mute)}
+.gauge .st{margin-top:6px;font-size:13px;padding:2px 10px;border-radius:99px;background:var(--panel2);color:var(--mute)}
+.gauge .st.run{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.gauge .st.pause{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.sub3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;margin:0 0 12px}
+.sub3 b{display:block;font-size:26px;line-height:1.1}.sub3 span{font-size:12px;color:var(--mute)}
+/* cards */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px}
+.cad{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;margin-bottom:10px}
+.cad .big{font-size:64px;line-height:.9}
+.cad .lab{font-size:13px;color:var(--mute)}
+.bar{position:relative;height:12px;border-radius:99px;background:var(--panel2);overflow:hidden;margin:6px 0 4px}
+.bar .zone{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 35%,transparent)}
+.bar .pin{position:absolute;top:-2px;width:6px;height:16px;margin-left:-3px;border-radius:3px;background:var(--ink);transition:left .4s}
+.cadMsg{font-size:14px;font-weight:600}
+.gear{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px dashed var(--line);padding-top:10px;margin-top:6px;font-size:14px}
+.gear .g{font:700 22px "Barlow Condensed",system-ui,sans-serif;min-width:64px;text-align:center}
+.sbtn{height:40px;min-width:44px;padding:0 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);font-weight:600;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 10px 8px}
+.tile b{display:block;font-size:30px;line-height:1.05}.tile small{font-size:13px;color:var(--mute);font-family:"IBM Plex Sans Thai"}
+.tile span{font-size:12px;color:var(--mute)}
+.tile.hr b{color:var(--bad)}
+.goalbar{margin-bottom:12px}
+.goalbar .row{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.goalbar .bar{height:10px}.goalbar .fill{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:99px;transition:width .5s}
+/* controls */
+.ctrl{position:sticky;bottom:calc(var(--tab) + env(safe-area-inset-bottom) + 8px);display:flex;gap:10px;z-index:5}
+.bigbtn{flex:1;height:64px;border-radius:20px;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.go{background:var(--acc);color:#fff}
+.pz{background:var(--warn);color:#1a1300}
+.stop{position:relative;overflow:hidden;background:var(--panel2);border:1px solid var(--line)}
+.stop .f{position:absolute;inset:0;background:var(--bad);transform:scaleX(0);transform-origin:left}
+.stop.hold .f{transform:scaleX(1);transition:transform 1.2s linear}
+.stop span{position:relative}
+/* nav banner */
+.navb{display:flex;align-items:center;gap:12px;background:var(--blue);color:#fff;border-radius:18px;padding:10px 14px;margin-bottom:10px}
+.navb svg{flex:none;width:46px;height:46px}
+.navb .d{font:700 30px/1 "Barlow Condensed",system-ui,sans-serif}
+.navb .t{font-size:15px;font-weight:600;line-height:1.3}
+.navb .r{font-size:12px;opacity:.85}
+.navb button{margin-left:auto;color:#fff;background:rgba(255,255,255,.18);border-radius:10px;height:36px;padding:0 10px;font-size:13px}
+/* map */
+#v-map{padding:0;max-width:none}
+#map{position:fixed;inset:0 0 calc(var(--tab) + env(safe-area-inset-bottom)) 0;background:var(--panel2);z-index:1}
+.mapTop{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:10px;right:10px;z-index:500;max-width:620px;margin:0 auto}
+.search{display:flex;gap:6px}
+.search input{flex:1;height:48px;border-radius:14px;border:1px solid var(--line);background:var(--panel);padding:0 14px;font-size:16px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.search button{height:48px;padding:0 16px;border-radius:14px;background:var(--acc);color:#fff;font-weight:700}
+.qres{margin-top:6px;background:var(--panel);border-radius:14px;overflow:hidden;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.qres:empty{display:none}
+.qi{display:block;width:100%;text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
+.qi b{display:block;font-size:15px}
+.mapTop .navb{margin-top:8px}
+.mapBtns{position:fixed;right:10px;bottom:calc(var(--tab) + env(safe-area-inset-bottom) + 70px);z-index:500;display:flex;flex-direction:column;gap:8px}
+.mapBtns button{width:52px;height:52px;border-radius:16px;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;gap:2px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.mapBtns button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.mapBtns svg{width:22px;height:22px}
+.mapSpd{position:fixed;left:10px;bottom:calc(var(--tab) + env(safe-area-inset-bottom) + 12px);z-index:500;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:6px 14px;display:flex;gap:14px;align-items:baseline;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.mapSpd b{font-size:34px;line-height:1}.mapSpd span{font-size:12px;color:var(--mute)}
+.sheet{position:fixed;left:0;right:0;bottom:calc(var(--tab) + env(safe-area-inset-bottom));z-index:600;background:var(--panel);border-radius:22px 22px 0 0;padding:16px 16px 14px;box-shadow:0 -8px 30px rgba(0,0,0,.35);max-width:640px;margin:0 auto;max-height:55vh;overflow:auto}
+.sheet h3{margin:0 0 2px;font-size:18px}
+.sheet .kv{display:flex;gap:18px;margin:8px 0 12px}
+.sheet .kv b{font-size:28px;display:block;line-height:1}
+.steps{font-size:14px;margin:0 0 12px;padding:0;list-style:none;border-top:1px solid var(--line)}
+.steps li{padding:7px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
+.row2{display:flex;gap:8px}.row2>*{flex:1}
+.btn{height:50px;border-radius:14px;font-weight:700;font-size:16px;background:var(--panel2);border:1px solid var(--line)}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.me{width:22px;height:22px;border-radius:50%;background:var(--blue);border:4px solid #fff;box-shadow:0 0 0 6px rgba(58,168,255,.3)}
+.leaflet-container{font-family:inherit}
+/* headings */
+h2{font-size:24px;margin:6px 0 12px;line-height:1.2}
+h4{margin:18px 0 8px;font-size:15px;color:var(--mute);font-weight:600}
+/* goals */
+.rings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ring{text-align:center;padding:14px 8px}
+.ring svg{width:130px;height:130px;max-width:100%}
+.ring .v{font-size:28px}.ring .l{font-size:13px;color:var(--mute)}
+.form{display:grid;gap:10px}
+.fld{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.fld:last-child{border:0}
+.fld label{font-size:15px}.fld label small{display:block;color:var(--mute);font-size:12px}
+.fld input,.fld select{width:120px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);padding:0 10px;font-size:16px;text-align:right}
+.fld select{text-align:left}
+.sw{position:relative;width:52px;height:30px;flex:none}
+.sw input{opacity:0;width:100%;height:100%;margin:0;position:absolute;z-index:1}
+.sw i{position:absolute;inset:0;border-radius:99px;background:var(--line);transition:.2s}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}
+.sw input:checked+i{background:var(--ok)}.sw input:checked+i::after{left:25px}
+.streak{display:flex;align-items:center;gap:12px;margin-top:10px}
+.streak b{font-size:44px;color:var(--acc);line-height:1}
+/* stats */
+.tot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tot .tile b{font-size:34px}
+.chart{display:flex;align-items:flex-end;gap:6px;height:150px;padding-top:18px;position:relative}
+.chart .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px}
+.chart .b{width:100%;border-radius:8px 8px 3px 3px;background:var(--line);position:relative;min-height:3px}
+.chart .b.hit{background:var(--acc)}
+.chart .b em{position:absolute;top:-17px;left:50%;transform:translateX(-50%);font:600 12px "Barlow Condensed",sans-serif;font-style:normal;white-space:nowrap}
+.chart .col span{font-size:11px;color:var(--mute);white-space:nowrap}
+.chart .gl{position:absolute;left:0;right:0;border-top:2px dashed var(--ok);opacity:.7}
+.pr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hist{display:grid;gap:8px}
+.hi{display:flex;align-items:center;gap:12px;text-align:left;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.hi .k{flex:none;width:56px;text-align:center}
+.hi .k b{font-size:28px;line-height:1;display:block}.hi .k span{font-size:11px;color:var(--mute)}
+.hi .m{flex:1}.hi .m b{display:block;font-size:15px}.hi .m span{font-size:13px;color:var(--mute)}
+.empty{text-align:center;padding:30px 10px;color:var(--mute)}
+/* tabs */
+.tabs{position:fixed;left:0;right:0;bottom:0;height:calc(var(--tab) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));z-index:900}
+.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;color:var(--mute)}
+.tabs svg{width:24px;height:24px}
+.tabs button.on{color:var(--acc)}
+/* modal / toast */
+.modal{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+.modal .box{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.modal .mmap{height:220px;border-radius:16px;overflow:hidden;margin:10px 0;background:var(--panel2)}
+.spdchart{height:110px;position:relative}.spdchart svg{position:absolute;inset:0;width:100%;height:100%}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 14px);transform:translateX(-50%);z-index:1100;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.35);max-width:90vw;text-align:center}
+.note{font-size:13px;color:var(--mute);line-height:1.55}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ RIDE ============ -->
+<section id="v-ride" class="view on">
+  <header class="top">
+    <div class="brand">JOE<span>Ride</span></div>
+    <div class="chips">
+      <span id="cGps" class="chip"><i></i><span>GPS</span></span>
+      <button id="cCad" class="chip"><i></i><span>รอบขา</span></button>
+      <button id="cHr" class="chip"><i></i><span>หัวใจ</span></button>
+    </div>
+  </header>
+  <div class="navb hide"></div>
+
+  <div class="gauge">
+    <svg viewBox="0 0 260 260" id="gsvg"></svg>
+    <div class="c">
+      <div class="spd num" id="spd">0.0</div>
+      <div class="u">กม./ชม.</div>
+      <div class="st" id="stat">พร้อมปั่น</div>
+    </div>
+  </div>
+  <div class="sub3">
+    <div><b class="num" id="avg">0.0</b><span>เฉลี่ย กม./ชม.</span></div>
+    <div><b class="num" id="max">0.0</b><span>สูงสุด</span></div>
+    <div><b class="num" id="grade">0%</b><span>ความชัน</span></div>
+  </div>
+
+  <div class="card cad">
+    <div><div class="big num" id="cad">0</div><div class="lab">รอบขา rpm</div></div>
+    <div>
+      <div class="cadMsg" id="cadMsg">เริ่มปั่นเพื่อดูรอบขา</div>
+      <div class="bar"><div class="zone" id="cadZone"></div><div class="pin" id="cadPin" style="left:0"></div></div>
+      <div class="lab" id="cadSrc">ประมาณจากเกียร์</div>
+    </div>
+    <div class="gear">
+      <span class="mute">เกียร์ที่ใช้</span>
+      <button class="sbtn" id="gRing">ใบหน้า</button>
+      <button class="sbtn" id="gDn" aria-label="เฟืองหลังเล็กลง">−</button>
+      <span class="g" id="gear">50×17</span>
+      <button class="sbtn" id="gUp" aria-label="เฟืองหลังใหญ่ขึ้น">+</button>
+      <span class="mute" id="gAdv" style="flex-basis:100%;font-size:13px"></span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="tile"><b class="num" id="dist">0.00</b><span>ระยะ กม.</span></div>
+    <div class="tile"><b class="num" id="time">0:00</b><span>เวลาปั่น</span></div>
+    <div class="tile"><b class="num" id="gain">0</b><span>ไต่ขึ้น ม.</span></div>
+    <div class="tile hr"><b class="num" id="hr">--</b><span id="hrZ">หัวใจ bpm</span></div>
+    <div class="tile"><b class="num" id="pwr">0</b><span>กำลัง W ≈</span></div>
+    <div class="tile"><b class="num" id="kcal">0</b><span>แคลอรี่</span></div>
+  </div>
+
+  <div class="goalbar card">
+    <div class="row"><span>เป้าหมายรอบนี้</span><span id="goalTxt">0 / 50 กม.</span></div>
+    <div class="bar"><div class="fill" id="goalFill" style="width:0"></div></div>
+    <div class="row"><span id="clock"></span><span id="goalTime"></span></div>
+  </div>
+
+  <div class="ctrl" id="ctrl"></div>
+</section>
+
+<!-- ============ MAP ============ -->
+<section id="v-map" class="view">
+  <div id="map"></div>
+  <div class="mapTop">
+    <form class="search" id="sForm"><input id="q" placeholder="ค้นหาปลายทาง เช่น เขื่อน, ร้านกาแฟ" enterkeyhint="search" autocomplete="off"><button>ค้นหา</button></form>
+    <div class="qres" id="qRes"></div>
+    <div class="navb hide"></div>
+  </div>
+  <div class="mapBtns">
+    <button id="mFollow" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>ตามฉัน</button>
+    <button id="mPick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>ปักหมุด</button>
+    <button id="mStyle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 8l10 5 10-5-10-5zM2 16l10 5 10-5M2 12l10 5 10-5"/></svg>แผนที่</button>
+  </div>
+  <div class="mapSpd"><div><b class="num" id="mSpd">0</b> <span>กม./ชม.</span></div><div><b class="num" id="mDist">0.00</b> <span>กม.</span></div></div>
+  <div class="sheet hide" id="sheet"></div>
+</section>
+
+<!-- ============ GOALS ============ -->
+<section id="v-goal" class="view">
+  <h2>เป้าหมาย</h2>
+  <div class="rings" id="rings"></div>
+  <div class="card streak"><b class="num" id="streak">0</b><div><strong>สัปดาห์ติดต่อกัน</strong><div class="note">ที่ทำได้ตามเป้ารายสัปดาห์ ปั่นต่อเนื่องให้ตัวเลขนี้โตขึ้นเรื่อยๆ</div></div></div>
+  <h4>ตั้งเป้าหมาย</h4>
+  <div class="card form">
+    <div class="fld"><label>ระยะต่อสัปดาห์<small>กิโลเมตร</small></label><input type="number" inputmode="decimal" id="gWeek"></div>
+    <div class="fld"><label>ระยะต่อเดือน<small>กิโลเมตร</small></label><input type="number" inputmode="decimal" id="gMonth"></div>
+    <div class="fld"><label>ระยะต่อการปั่น 1 ครั้ง<small>แสดงแถบความคืบหน้าขณะปั่น</small></label><input type="number" inputmode="decimal" id="gRide"></div>
+    <div class="fld"><label>เวลาต่อการปั่น 1 ครั้ง<small>นาที</small></label><input type="number" inputmode="numeric" id="gMin"></div>
+  </div>
+  <p class="note">บันทึกให้อัตโนมัติเมื่อแก้ตัวเลข เมื่อถึงเป้าระหว่างปั่น แอปจะพูดแจ้งเตือน</p>
+</section>
+
+<!-- ============ STATS ============ -->
+<section id="v-stat" class="view">
+  <h2>สถิติ</h2>
+  <div class="tot" id="tot"></div>
+  <h4>ระยะทางรายสัปดาห์ (8 สัปดาห์ล่าสุด)</h4>
+  <div class="card"><div class="chart" id="wchart"></div></div>
+  <h4>สถิติส่วนตัวที่ดีที่สุด</h4>
+  <div class="pr" id="pr"></div>
+  <h4>ประวัติการปั่น</h4>
+  <div class="hist" id="hist"></div>
+</section>
+
+<!-- ============ SETTINGS ============ -->
+<section id="v-set" class="view">
+  <h2>ตั้งค่า</h2>
+  <h4>ตัวคุณและจักรยาน</h4>
+  <div class="card form">
+    <div class="fld"><label>น้ำหนักตัว<small>กก. ใช้คำนวณแคลอรี่และกำลัง</small></label><input type="number" inputmode="decimal" id="sW"></div>
+    <div class="fld"><label>น้ำหนักจักรยาน<small>กก.</small></label><input type="number" inputmode="decimal" id="sB"></div>
+    <div class="fld"><label>ขนาดยาง</label><select id="sWheel">
+      <option value="2096">700×23c</option><option value="2105">700×25c</option><option value="2136">700×28c</option><option value="2155">700×32c</option><option value="2070">650×25b</option></select></div>
+    <div class="fld"><label>ใบจานหน้า</label><select id="sRing"><option>53/39</option><option>52/36</option><option>50/34</option><option>48/32</option><option>46/30</option></select></div>
+    <div class="fld"><label>เฟืองหลัง</label><select id="sCass"><option>11-25</option><option>11-28</option><option>11-30</option><option>11-32</option><option>11-34</option></select></div>
+    <div class="fld"><label>ชีพจรสูงสุด<small>bpm ใช้แบ่งโซนหัวใจ</small></label><input type="number" inputmode="numeric" id="sHrMax"></div>
+    <div class="fld"><label>โซนรอบขาที่ต้องการ<small>ต่ำสุด–สูงสุด rpm</small></label><span style="display:flex;gap:6px"><input type="number" id="sCadLo" style="width:64px"><input type="number" id="sCadHi" style="width:64px"></span></div>
+  </div>
+  <h4>ขณะปั่น</h4>
+  <div class="card form">
+    <div class="fld"><label>เสียงพูดแจ้งเตือน<small>ระยะทาง, เป้าหมาย, เลี้ยวซ้าย-ขวา</small></label><span class="sw"><input type="checkbox" id="sVoice"><i></i></span></div>
+    <div class="fld"><label>พูดบอกทุกๆ<small>กิโลเมตร</small></label><select id="sAnn"><option value="1">1 กม.</option><option value="2">2 กม.</option><option value="5">5 กม.</option><option value="10">10 กม.</option></select></div>
+    <div class="fld"><label>หยุดเวลาอัตโนมัติ<small>เมื่อจอดติดไฟแดง</small></label><span class="sw"><input type="checkbox" id="sAuto"><i></i></span></div>
+    <div class="fld"><label>ธีม<small>ใช้สว่างตอนกลางแดดจะอ่านง่ายกว่า</small></label><select id="sTheme"><option value="dark">มืด</option><option value="light">สว่าง</option></select></div>
+  </div>
+  <h4>เซ็นเซอร์ Bluetooth</h4>
+  <div class="card form">
+    <div class="fld"><label>เซ็นเซอร์รอบขา / ความเร็ว<small id="sCscTxt">ยังไม่ได้เชื่อม</small></label><button class="sbtn" id="bCsc">เชื่อมต่อ</button></div>
+    <div class="fld"><label>สายคาดอกวัดหัวใจ<small id="sHrTxt">ยังไม่ได้เชื่อม</small></label><button class="sbtn" id="bHr">เชื่อมต่อ</button></div>
+  </div>
+  <p class="note">โทรศัพท์วัดรอบขาเองไม่ได้ ถ้าไม่มีเซ็นเซอร์ แอปจะคำนวณรอบขาจากความเร็ว GPS กับเกียร์ที่คุณเลือก ถ้าอยากได้ค่าจริง ให้ติดเซ็นเซอร์รอบขาแบบ Bluetooth (BLE) ที่ขาจาน แล้วกดเชื่อมต่อ</p>
+  <h4>ข้อมูล</h4>
+  <div class="card form">
+    <div class="fld"><label>สำรองข้อมูลทั้งหมด<small>ดาวน์โหลดไฟล์ .json</small></label><button class="sbtn" id="bExp">สำรอง</button></div>
+    <div class="fld"><label>นำเข้าข้อมูลสำรอง</label><label class="sbtn" style="display:flex;align-items:center">เลือกไฟล์<input type="file" id="bImp" accept=".json,application/json" hidden></label></div>
+    <div class="fld"><label>โหมดจำลองการปั่น<small>ลองใช้แอปในบ้านโดยไม่ต้องออกไปปั่น</small></label><span class="sw"><input type="checkbox" id="sSim"><i></i></span></div>
+  </div>
+  <p class="note">ข้อมูลทั้งหมดเก็บไว้ในโทรศัพท์เครื่องนี้เท่านั้น แนะนำให้กดสำรองข้อมูลเป็นระยะ · แผนที่ © OpenStreetMap contributors · เส้นทางจักรยานจาก FOSSGIS OSRM</p>
+</section>
+
+<nav class="tabs" id="tabs">
+  <button data-v="ride" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17 9 9h6l3.5 8M9 9l3 8h-1M14 5h3l-2 4"/></svg>ปั่น</button>
+  <button data-v="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>แผนที่</button>
+  <button data-v="goal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>เป้าหมาย</button>
+  <button data-v="stat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>สถิติ</button>
+  <button data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>ตั้งค่า</button>
+</nav>
+
+<div id="modal" class="modal hide"><div class="box" id="mbox"></div></div>
+<div id="toast" class="toast hide"></div>
+
+<script>
+{
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const f1=n=>(+n||0).toFixed(1),f2=n=>(+n||0).toFixed(2);
+const hms=s=>{s=Math.floor(s||0);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`};
+const hav=(a,b)=>{const R=6371000,r=Math.PI/180,dLa=(b[0]-a[0])*r,dLo=(b[1]-a[1])*r,x=Math.sin(dLa/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+const thDate=t=>new Date(t).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'});
+const thTime=t=>new Date(t).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hide'),3200)}
+function say(t){if(!S.voice||!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(t);u.lang='th-TH';u.rate=1.02;speechSynthesis.speak(u)}catch(e){}}
+function download(name,text,type){const b=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+const distTxt=m=>m>=1000?f1(m/1000)+' กิโลเมตร':Math.round(m/10)*10+' เมตร';
+
+/* ---------- settings / goals ---------- */
+const DEF_SET={weight:70,bike:8.5,wheel:2105,rings:'50/34',cass:'11-28',hrMax:185,cadLo:80,cadHi:95,voice:true,ann:5,autoPause:true,theme:'dark',mapStyle:'dark'};
+const S=Object.assign({},DEF_SET,LS.get('jr_set',{}));
+const G=Object.assign({weekKm:150,monthKm:600,rideKm:50,rideMin:120},LS.get('jr_goal',{}));
+const CASS={'11-25':[11,12,13,14,15,16,17,19,21,23,25],'11-28':[11,12,13,14,15,17,19,21,23,25,28],'11-30':[11,12,13,14,15,17,19,21,24,27,30],'11-32':[11,12,13,14,16,18,20,22,25,28,32],'11-34':[11,13,15,17,19,21,23,25,27,30,34]};
+const rings=()=>S.rings.split('/').map(Number),cogs=()=>CASS[S.cass]||CASS['11-28'];
+let gear=LS.get('jr_gear',{r:0,c:6});
+const saveSet=()=>LS.set('jr_set',S),saveGoal=()=>LS.set('jr_goal',G);
+function applyTheme(){document.documentElement.dataset.theme=S.theme;document.querySelector('meta[name=theme-color]').content=S.theme==='light'?'#eef0f2':'#101215'}
+applyTheme();
+
+/* ---------- storage (IndexedDB, fallback localStorage) ---------- */
+let RIDES=[];
+const DB={db:null,
+  open(){return new Promise(res=>{try{const r=indexedDB.open('joeride',1);r.onupgradeneeded=()=>r.result.createObjectStore('rides',{keyPath:'id'});r.onsuccess=()=>{this.db=r.result;res()};r.onerror=()=>res()}catch(e){res()}})},
+  all(){if(!this.db)return Promise.resolve(LS.get('jr_rides',[]));return new Promise(res=>{try{const q=this.db.transaction('rides').objectStore('rides').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res([])}catch(e){res([])}})},
+  put(o){if(!this.db){const a=LS.get('jr_rides',[]).filter(x=>x.id!==o.id);a.push(o);LS.set('jr_rides',a);return Promise.resolve()}return new Promise(res=>{const t=this.db.transaction('rides','readwrite');t.objectStore('rides').put(o);t.oncomplete=()=>res();t.onerror=()=>res()})},
+  del(id){if(!this.db){LS.set('jr_rides',LS.get('jr_rides',[]).filter(x=>x.id!==id));return Promise.resolve()}return new Promise(res=>{const t=this.db.transaction('rides','readwrite');t.objectStore('rides').delete(id);t.oncomplete=()=>res()})}
+};
+async function loadRides(){RIDES=(await DB.all()).sort((a,b)=>b.start-a.start)}
+
+/* ---------- live state ---------- */
+let R=null,status='idle',autoPaused=false,stillSince=0;
+let lastFix=null,lastFixT=0,gpsAcc=null,gpsState='wait',gpsSpd=0,altF=null,altRef=null,altHist=[],grade=0;
+let sens={csc:null,hr:null},prevW=null,prevC=null,wheelSpd=0,lastWheelT=0,sawWheel=false,sensCad=0,lastCadT=0,hrNow=0,lastHrT=0;
+let wakeLock=null,lastSave=0,sim=null;
+const newRide=()=>({id:Date.now(),start:Date.now(),moving:0,elapsed:0,dist:0,max:0,gain:0,kj:0,pts:[],cadSum:0,cadN:0,hrSum:0,hrN:0,hrMax:0,pwrSum:0,pwrN:0,kmMarks:0,goalHit:false,timeHit:false});
+const wheelMode=()=>!!sens.csc&&sawWheel;
+const curSpd=()=>wheelMode()?wheelSpd:gpsSpd;
+function cadEst(v){if(v<1.5)return 0;const ratio=rings()[gear.r]/cogs()[gear.c];return v*60/(S.wheel/1000*ratio)}
+const cadLive=()=>Date.now()-lastCadT<3000;
+function cadNow(v){if(sens.csc||sim)return cadLive()?sensCad:0;return cadEst(v)}
+function power(v){if(v<1)return 0;const m=S.weight+S.bike,g=9.81;const P=(0.005*m*g*v+0.5*1.2*0.32*v**3+m*g*v*grade)/0.97;return Math.max(0,Math.min(1500,P))}
+
+/* ---------- GPS ---------- */
+let watchId=null;
+function startGps(){if(!navigator.geolocation){gpsState='none';renderChips();return}
+  if(watchId!=null)return;
+  watchId=navigator.geolocation.watchPosition(onPos,e=>{gpsState=e.code===1?'denied':'err';renderChips();if(e.code===1)toast('กรุณาอนุญาตให้เข้าถึงตำแหน่ง (Location) ในเบราว์เซอร์')},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
+function stopGps(){if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null}}
+function onPos(p){
+  const c=p.coords,t=p.timestamp||Date.now(),ll=[c.latitude,c.longitude];
+  gpsAcc=c.accuracy;lastFixT=Date.now();gpsState='ok';
+  let v=(c.speed!=null&&!isNaN(c.speed))?c.speed:null;
+  if(lastFix){const d=hav(lastFix.ll,ll),dt=Math.max(.5,(t-lastFix.t)/1000);
+    if(v==null)v=d/dt;
+    if(d/dt>30)v=gpsSpd;
+    if(status==='run'&&!autoPaused&&!wheelMode()&&c.accuracy<40&&v>.6&&d<dt*25)R.dist+=d;
+  }else v=v||0;
+  gpsSpd=gpsSpd*.4+Math.min(v,25)*.6;
+  if(c.altitude!=null&&status==='run'){
+    altF=altF==null?c.altitude:altF*.85+c.altitude*.15;
+    if(altRef==null)altRef=altF;
+    if(altF-altRef>=3){R.gain+=altF-altRef;altRef=altF}else if(altRef-altF>=3)altRef=altF;
+    altHist.push([R.dist,altF]);while(altHist.length>2&&R.dist-altHist[1][0]>120)altHist.shift();
+    const a0=altHist[0];if(R.dist-a0[0]>40)grade=Math.max(-.2,Math.min(.2,(altF-a0[1])/(R.dist-a0[0])));
+  }
+  lastFix={ll,t};
+  if(status==='run'){const lp=R.pts[R.pts.length-1];
+    if(!lp||hav([lp[0],lp[1]],ll)>6||t-lp[2]>10000){R.pts.push([+ll[0].toFixed(6),+ll[1].toFixed(6),t,c.altitude!=null?Math.round(c.altitude):null,Math.round(curSpd()*36)/10]);if(trackLine)trackLine.addLatLng(ll)}}
+  updateMe(ll);
+  if(nav)navUpdate(ll);
+  renderChips();renderRide();
+}
+
+/* ---------- Bluetooth sensors ---------- */
+async function connectCSC(){
+  if(!navigator.bluetooth){toast('เบราว์เซอร์นี้ไม่รองรับ Bluetooth — ใช้ Chrome บน Android');return}
+  try{const dev=await navigator.bluetooth.requestDevice({filters:[{services:['cycling_speed_and_cadence']}]});
+    dev.addEventListener('gattserverdisconnected',()=>{sens.csc=null;sawWheel=false;renderChips();renderSet();toast('เซ็นเซอร์รอบขาหลุดการเชื่อมต่อ')});
+    const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService('cycling_speed_and_cadence'),ch=await svc.getCharacteristic('csc_measurement');
+    ch.addEventListener('characteristicvaluechanged',onCSC);await ch.startNotifications();
+    sens.csc=dev.name||'CSC';prevW=prevC=null;renderChips();renderSet();renderRide();toast('เชื่อมต่อ '+sens.csc+' แล้ว');
+  }catch(e){if(e.name!=='NotFoundError')toast('เชื่อมต่อไม่สำเร็จ: '+e.message)}}
+function onCSC(e){const v=e.target.value,f=v.getUint8(0),now=Date.now();let o=1;
+  if(f&1){const w=v.getUint32(o,true),wt=v.getUint16(o+4,true);o+=6;sawWheel=true;
+    if(prevW){const dr=w-prevW.r,dt=((wt-prevW.t)&0xFFFF)/1024;
+      if(dr>0&&dt>0&&dr<60){wheelSpd=dr*S.wheel/1000/dt;lastWheelT=now;if(status==='run'&&!autoPaused)R.dist+=dr*S.wheel/1000}}
+    prevW={r:w,t:wt}}
+  if(f&2){const c=v.getUint16(o,true),ct=v.getUint16(o+2,true);
+    if(prevC){const dr=(c-prevC.r)&0xFFFF,dt=((ct-prevC.t)&0xFFFF)/1024;if(dr>0&&dt>0&&dr<20){sensCad=Math.min(200,dr/dt*60);lastCadT=now}}
+    prevC={r:c,t:ct}}}
+async function connectHR(){
+  if(!navigator.bluetooth){toast('เบราว์เซอร์นี้ไม่รองรับ Bluetooth — ใช้ Chrome บน Android');return}
+  try{const dev=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
+    dev.addEventListener('gattserverdisconnected',()=>{sens.hr=null;hrNow=0;renderChips();renderSet();toast('สายวัดหัวใจหลุดการเชื่อมต่อ')});
+    const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService('heart_rate'),ch=await svc.getCharacteristic('heart_rate_measurement');
+    ch.addEventListener('characteristicvaluechanged',e=>{const d=e.target.value;hrNow=(d.getUint8(0)&1)?d.getUint16(1,true):d.getUint8(1);lastHrT=Date.now()});
+    await ch.startNotifications();sens.hr=dev.name||'HR';renderChips();renderSet();toast('เชื่อมต่อ '+sens.hr+' แล้ว');
+  }catch(e){if(e.name!=='NotFoundError')toast('เชื่อมต่อไม่สำเร็จ: '+e.message)}}
+
+/* ---------- wake lock ---------- */
+async function lockScreen(){try{if('wakeLock' in navigator&&!wakeLock){wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>wakeLock=null)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&status!=='idle')lockScreen()});
+
+/* ---------- ride control ---------- */
+function startRide(){if(status==='idle'){R=newRide();altF=altRef=null;altHist=[];grade=0;if(trackLine)trackLine.setLatLngs([]);say('เริ่มปั่น ขอให้สนุกครับ')}
+  status='run';autoPaused=false;stillSince=0;lockScreen();renderCtrl();renderRide();saveLive()}
+function pauseRide(){status='pause';renderCtrl();renderRide();saveLive()}
+function finishRide(){status='pause';renderCtrl();
+  const r=R,avg=r.moving?r.dist/r.moving*3.6:0;
+  openModal(`<h2>สรุปการปั่น</h2>
+   <div class="tot">${tileH(f2(r.dist/1000),'ระยะ กม.')}${tileH(hms(r.moving),'เวลาปั่น')}${tileH(f1(avg),'เฉลี่ย กม./ชม.')}${tileH(f1(r.max*3.6),'สูงสุด กม./ชม.')}${tileH(Math.round(r.gain),'ไต่ขึ้น ม.')}${tileH(Math.round(r.kj),'แคลอรี่')}</div>
+   <div class="fld" style="margin-top:8px"><label>ชื่อการปั่น</label><input id="rName" style="width:60%;text-align:left" value="${esc(autoName(r.start))}"></div>
+   <div class="row2" style="margin-top:14px"><button class="btn" id="mDiscard">ทิ้ง</button><button class="btn" id="mBack">ปั่นต่อ</button><button class="btn p" id="mSave">บันทึก</button></div>`);
+  let armed=false;
+  $('#mDiscard').onclick=e=>{if(!armed){armed=true;e.target.textContent='แตะอีกครั้งเพื่อทิ้ง';return}closeModal();resetRide()};
+  $('#mBack').onclick=()=>{closeModal();startRide()};
+  $('#mSave').onclick=async()=>{const rec=packRide(R,$('#rName').value.trim()||autoName(R.start));await DB.put(rec);await loadRides();closeModal();resetRide();toast('บันทึกแล้ว');say('บันทึกการปั่นแล้ว ระยะ '+f1(rec.dist/1000)+' กิโลเมตร');renderStats();renderGoals()};
+}
+function resetRide(){R=null;status='idle';autoPaused=false;LS.del('jr_live');if(trackLine)trackLine.setLatLngs([]);try{wakeLock&&wakeLock.release()}catch(e){}renderCtrl();renderRide()}
+function autoName(t){const h=new Date(t).getHours();return h<11?'ปั่นตอนเช้า':h<15?'ปั่นตอนกลางวัน':h<18?'ปั่นตอนบ่าย':'ปั่นตอนเย็น'}
+function packRide(r,name){return{id:r.id,name,start:r.start,end:Date.now(),dist:r.dist,moving:r.moving,elapsed:r.elapsed,max:r.max,gain:r.gain,kcal:r.kj,
+  avgCad:r.cadN?r.cadSum/r.cadN:0,avgHr:r.hrN?r.hrSum/r.hrN:0,maxHr:r.hrMax,avgPwr:r.pwrN?r.pwrSum/r.pwrN:0,pts:r.pts}}
+function saveLive(){lastSave=Date.now();if(R)LS.set('jr_live',{R,status:status==='run'?'pause':status})}
+function milestones(){const km=R.dist/1000,n=Math.floor(km/S.ann);
+  if(n>R.kmMarks){R.kmMarks=n;say(`ระยะ ${n*S.ann} กิโลเมตร เวลา ${Math.round(R.moving/60)} นาที ความเร็วเฉลี่ย ${Math.round(R.dist/R.moving*3.6)} กิโลเมตรต่อชั่วโมง`)}
+  if(!R.goalHit&&G.rideKm>0&&km>=G.rideKm){R.goalHit=true;toast('ถึงเป้าหมาย '+G.rideKm+' กม. แล้ว เก่งมาก!');say('ยินดีด้วย ถึงเป้าหมาย '+G.rideKm+' กิโลเมตรแล้ว')}
+  if(!R.timeHit&&G.rideMin>0&&R.moving>=G.rideMin*60){R.timeHit=true;say('ปั่นครบ '+G.rideMin+' นาทีตามเป้าแล้ว')}}
+
+/* ---------- tick ---------- */
+let lastTickT=Date.now();
+setInterval(()=>{const now=Date.now(),dt=Math.min(5,(now-lastTickT)/1000);lastTickT=now;
+  if(wheelMode()&&now-lastWheelT>3000)wheelSpd=0;
+  if(!wheelMode()&&lastFixT&&now-lastFixT>6000)gpsSpd*=.5;
+  if(now-lastHrT>5000)hrNow=0;
+  const v=curSpd();
+  if(status==='run'){
+    if(S.autoPause){if(v<.8){if(!stillSince)stillSince=now;if(now-stillSince>5000&&!autoPaused)autoPaused=true}else{stillSince=0;if(v>1.4&&autoPaused)autoPaused=false}}else autoPaused=false;
+    R.elapsed+=dt;
+    if(!autoPaused){R.moving+=dt;const P=power(v);R.kj+=P*dt/1000;if(v>1){R.pwrSum+=P;R.pwrN++}
+      const c=cadNow(v);if(c>0){R.cadSum+=c;R.cadN++}
+      if(hrNow){R.hrSum+=hrNow;R.hrN++;R.hrMax=Math.max(R.hrMax,hrNow)}
+      if(v>R.max&&v<25)R.max=v}
+    milestones();
+  }
+  renderRide();renderChips();
+  if(status!=='idle'&&now-lastSave>10000)saveLive();
+},1000);
+
+/* ---------- render: ride ---------- */
+const GC=2*Math.PI*112,GA=GC*.75,GMAX=60;
+(function drawGauge(){let t='';for(let k=0;k<=GMAX;k+=5){const a=(135+k/GMAX*270)*Math.PI/180,big=k%10===0,r1=big?92:96,r2=102;
+  t+=`<line x1="${130+r1*Math.cos(a)}" y1="${130+r1*Math.sin(a)}" x2="${130+r2*Math.cos(a)}" y2="${130+r2*Math.sin(a)}" stroke="var(--mute)" stroke-width="${big?2.5:1.2}" stroke-linecap="round"/>`;
+  if(big)t+=`<text x="${130+80*Math.cos(a)}" y="${134+80*Math.sin(a)}" fill="var(--mute)" font-size="11" font-family="Barlow Condensed" text-anchor="middle">${k}</text>`}
+  $('#gsvg').innerHTML=`<defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="var(--acc)"/><stop offset="1" stop-color="var(--acc2)"/></linearGradient></defs>
+  <circle cx="130" cy="130" r="112" fill="none" stroke="var(--panel2)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${GA} ${GC}" transform="rotate(135 130 130)"/>
+  <circle id="garc" cx="130" cy="130" r="112" fill="none" stroke="url(#gg)" stroke-width="14" stroke-linecap="round" stroke-dasharray="0 ${GC}" transform="rotate(135 130 130)" style="transition:stroke-dasharray .6s"/>
+  <circle id="gavg" cx="130" cy="18" r="5" fill="var(--ink)" transform="rotate(-135 130 130)" style="transition:transform .6s"/>${t}`})();
+function renderRide(){
+  const v=curSpd()*3.6,r=R||newRide();
+  $('#spd').textContent=f1(status==='idle'&&!sim?v:v);
+  $('#garc').setAttribute('stroke-dasharray',`${GA*Math.min(1,v/GMAX)} ${GC}`);
+  const avg=r.moving?r.dist/r.moving*3.6:0;
+  $('#gavg').setAttribute('transform',`rotate(${-135+Math.min(1,avg/GMAX)*270} 130 130)`);
+  const st=$('#stat');st.className='st '+(status==='run'?(autoPaused?'pause':'run'):status==='pause'?'pause':'');
+  st.textContent=status==='run'?(autoPaused?'หยุดอัตโนมัติ':'กำลังบันทึก'):status==='pause'?'หยุดชั่วคราว':(sim?'โหมดจำลอง':'พร้อมปั่น');
+  $('#avg').textContent=f1(avg);$('#max').textContent=f1(r.max*3.6);$('#grade').textContent=Math.round(grade*100)+'%';
+  $('#dist').textContent=f2(r.dist/1000);$('#time').textContent=hms(r.moving);$('#gain').textContent=Math.round(r.gain);
+  $('#pwr').textContent=Math.round(power(curSpd()));$('#kcal').textContent=Math.round(r.kj);
+  $('#hr').textContent=hrNow||'--';
+  if(hrNow){const p=hrNow/S.hrMax,z=p<.6?1:p<.7?2:p<.8?3:p<.9?4:5;$('#hrZ').textContent='หัวใจ · โซน '+z}else $('#hrZ').textContent='หัวใจ bpm';
+  // cadence
+  const c=Math.round(cadNow(curSpd()));$('#cad').textContent=c;
+  const lo=40,hi=130,pc=x=>Math.max(0,Math.min(100,(x-lo)/(hi-lo)*100));
+  $('#cadZone').style.left=pc(S.cadLo)+'%';$('#cadZone').style.width=(pc(S.cadHi)-pc(S.cadLo))+'%';$('#cadPin').style.left=pc(c)+'%';
+  const m=$('#cadMsg');
+  if(!c){m.textContent=curSpd()>1.5?'ไม่ได้ปั่นขา (ฟรีล้อ)':'เริ่มปั่นเพื่อดูรอบขา';m.style.color=''}
+  else if(c<S.cadLo-10){m.textContent='รอบต่ำ — ลดเกียร์ ปั่นให้เร็วขึ้น';m.style.color='var(--warn)'}
+  else if(c<S.cadLo){m.textContent='เกือบดีแล้ว เพิ่มรอบอีกนิด';m.style.color='var(--warn)'}
+  else if(c<=S.cadHi){m.textContent='รอบขากำลังดี รักษาไว้';m.style.color='var(--ok)'}
+  else{m.textContent='รอบสูงไป — เพิ่มเกียร์';m.style.color='var(--warn)'}
+  $('#cadSrc').textContent=(sens.csc||sim)?'จากเซ็นเซอร์ · เป้า '+S.cadLo+'–'+S.cadHi+' rpm':'≈ ประมาณจากความเร็ว + เกียร์ที่เลือก';
+  $('#gear').textContent=rings()[gear.r]+'×'+cogs()[gear.c];
+  $('#gAdv').textContent=gearAdvice(curSpd());
+  // goal
+  const gk=G.rideKm||1,p=Math.min(100,r.dist/1000/gk*100);
+  $('#goalFill').style.width=p+'%';$('#goalTxt').textContent=`${f1(r.dist/1000)} / ${G.rideKm} กม.`;
+  $('#goalTime').textContent=G.rideMin?`เวลา ${Math.floor(r.moving/60)} / ${G.rideMin} นาที`:'';
+  $('#clock').textContent='เวลาเริ่ม '+(R?thTime(R.start):'--:--');
+  $('#mSpd').textContent=f1(v);$('#mDist').textContent=f2(r.dist/1000);
+}
+function gearAdvice(v){if(v<2)return 'เมื่อเริ่มปั่น แอปจะแนะนำเกียร์ที่ได้รอบขา ~90 rpm';
+  const target=(S.cadLo+S.cadHi)/2;let best=null;
+  rings().forEach((rg,ri)=>cogs().forEach((cg,ci)=>{const cad=v*60/(S.wheel/1000*rg/cg),d=Math.abs(cad-target)+(ri===gear.r?0:4);if(!best||d<best.d)best={d,rg,cg,cad}}));
+  return `แนะนำ ${best.rg}×${best.cg} → ~${Math.round(best.cad)} rpm ที่ความเร็วนี้`}
+function renderChips(){
+  const g=$('#cGps');g.className='chip '+(gpsState==='ok'?(gpsAcc<15?'ok':gpsAcc<35?'warn':'bad'):gpsState==='wait'?'':'bad');
+  g.lastElementChild.textContent=sim?'จำลอง':gpsState==='ok'?'GPS ±'+Math.round(gpsAcc)+'ม.':gpsState==='wait'?'หา GPS…':gpsState==='denied'?'ไม่ได้อนุญาต GPS':'GPS ขัดข้อง';
+  const c=$('#cCad');c.className='chip '+(sens.csc?(cadLive()||wheelMode()?'ok':'warn'):'');c.lastElementChild.textContent=sens.csc?'เซ็นเซอร์':'+ รอบขา';
+  const h=$('#cHr');h.className='chip '+(sens.hr?(hrNow?'ok':'warn'):'');h.lastElementChild.textContent=sens.hr?(hrNow||'--')+' bpm':'+ หัวใจ';
+}
+function renderCtrl(){const c=$('#ctrl');
+  if(status==='idle')c.innerHTML=`<button class="bigbtn go" id="bStart"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>เริ่มปั่น</button>`;
+  else if(status==='run')c.innerHTML=`<button class="bigbtn pz" id="bPause"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>หยุดพัก</button>`;
+  else c.innerHTML=`<button class="bigbtn go" id="bStart">ปั่นต่อ</button><button class="bigbtn stop" id="bStop"><div class="f"></div><span>กดค้างเพื่อจบ</span></button>`;
+  const s=$('#bStart');if(s)s.onclick=startRide;const p=$('#bPause');if(p)p.onclick=pauseRide;
+  const x=$('#bStop');if(x){let t;const dn=e=>{e.preventDefault();x.classList.add('hold');t=setTimeout(()=>{x.classList.remove('hold');finishRide()},1200)},up=()=>{clearTimeout(t);x.classList.remove('hold')};
+    x.addEventListener('pointerdown',dn);x.addEventListener('pointerup',up);x.addEventListener('pointerleave',up);x.addEventListener('pointercancel',up)}}
+$('#gRing').onclick=()=>{gear.r=(gear.r+1)%rings().length;LS.set('jr_gear',gear);renderRide()};
+$('#gUp').onclick=()=>{gear.c=Math.min(cogs().length-1,gear.c+1);LS.set('jr_gear',gear);renderRide()};
+$('#gDn').onclick=()=>{gear.c=Math.max(0,gear.c-1);LS.set('jr_gear',gear);renderRide()};
+$('#cCad').onclick=()=>sens.csc?toast('เชื่อมต่อ '+sens.csc+' อยู่'):connectCSC();
+$('#cHr').onclick=()=>sens.hr?toast('เชื่อมต่อ '+sens.hr+' อยู่'):connectHR();
+
+/* ---------- map ---------- */
+let map,meMk,trackLine,routeLine,destMk,tiles,follow=true,pickMode=false,nav=null,plan=null;
+const TILES={dark:['https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png','© OpenStreetMap © CARTO'],light:['https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png','© OpenStreetMap © CARTO'],osm:['https://tile.openstreetmap.org/{z}/{x}/{y}.png','© OpenStreetMap']};
+function initMap(){if(map||!window.L)return;
+  map=L.map('map',{zoomControl:false}).setView(lastFix?lastFix.ll:[14.88,103.49],lastFix?16:12);
+  setTiles();
+  trackLine=L.polyline(R?R.pts.map(p=>[p[0],p[1]]):[],{color:'#ff5b24',weight:5,opacity:.95}).addTo(map);
+  map.on('dragstart',()=>{follow=false;$('#mFollow').classList.remove('on')});
+  map.on('click',e=>{if(!pickMode)return;pickMode=false;$('#mPick').classList.remove('on');setDest({lat:e.latlng.lat,lng:e.latlng.lng,name:'จุดที่ปักหมุด'})});
+  if(lastFix)updateMe(lastFix.ll)}
+function setTiles(){if(!map)return;if(tiles)map.removeLayer(tiles);const t=TILES[S.mapStyle]||TILES.dark;tiles=L.tileLayer(t[0],{attribution:t[1],maxZoom:19,subdomains:'abcd'}).addTo(map)}
+function updateMe(ll){if(!map)return;if(!meMk)meMk=L.marker(ll,{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:1000}).addTo(map);else meMk.setLatLng(ll);if(follow)map.setView(ll,Math.max(map.getZoom(),15),{animate:true})}
+$('#mFollow').onclick=()=>{follow=true;$('#mFollow').classList.add('on');if(lastFix&&map)map.setView(lastFix.ll,16)};
+$('#mPick').onclick=()=>{pickMode=!pickMode;$('#mPick').classList.toggle('on',pickMode);if(pickMode)toast('แตะบนแผนที่เพื่อเลือกปลายทาง')};
+$('#mStyle').onclick=()=>{const o=['dark','light','osm'];S.mapStyle=o[(o.indexOf(S.mapStyle)+1)%3];saveSet();setTiles()};
+$('#sForm').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(!q)return;const box=$('#qRes');box.innerHTML='<div class="qi mute">กำลังค้นหา…</div>';
+  try{let u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=th&countrycodes=th&q='+encodeURIComponent(q);
+    if(lastFix){const[a,b]=lastFix.ll;u+=`&viewbox=${b-.8},${a+.8},${b+.8},${a-.8}`}
+    const j=await (await fetch(u)).json();
+    if(!j.length){box.innerHTML='<div class="qi mute">ไม่พบสถานที่ ลองพิมพ์ชื่ออื่น</div>';return}
+    box.innerHTML=j.map((x,i)=>{const p=x.display_name.split(',');return `<button class="qi" data-i="${i}"><b>${esc(p[0])}</b><span class="mute">${esc(p.slice(1,4).join(','))}</span></button>`}).join('');
+    $$('#qRes .qi').forEach(b=>b.onclick=()=>{const x=j[+b.dataset.i];box.innerHTML='';$('#q').blur();setDest({lat:+x.lat,lng:+x.lon,name:x.display_name.split(',')[0]})});
+  }catch(err){box.innerHTML='<div class="qi mute">ค้นหาไม่ได้ ตรวจสอบอินเทอร์เน็ต</div>'}};
+async function getRoute(dest){const[a,b]=lastFix.ll;
+  const u=`https://routing.openstreetmap.de/routed-bike/route/v1/driving/${b},${a};${dest.lng},${dest.lat}?overview=full&geometries=geojson&steps=true`;
+  const j=await (await fetch(u)).json();if(j.code!=='Ok'||!j.routes.length)throw new Error('no route');
+  const rt=j.routes[0];
+  return{dest,dist:rt.distance,coords:rt.geometry.coordinates.map(c=>[c[1],c[0]]),
+    steps:rt.legs[0].steps.map(s=>({loc:[s.maneuver.location[1],s.maneuver.location[0]],text:stepText(s),dist:s.distance,type:s.maneuver.type,mod:s.maneuver.modifier||''}))}}
+function stepText(s){const m=s.maneuver,mod=m.modifier||'',nm=s.name?' เข้า '+s.name:'';
+  const D={left:'เลี้ยวซ้าย',right:'เลี้ยวขวา','slight left':'เบี่ยงซ้าย','slight right':'เบี่ยงขวา','sharp left':'หักซ้าย','sharp right':'หักขวา',uturn:'กลับรถ',straight:'ตรงไป'};
+  switch(m.type){case'depart':return'ออกตัว'+(s.name?' ไปตาม '+s.name:'');case'arrive':return'ถึงจุดหมาย';
+    case'roundabout':case'rotary':return'เข้าวงเวียน ออกทางที่ '+(m.exit||1)+nm;
+    case'fork':return(mod.includes('left')?'ชิดซ้ายที่ทางแยก':'ชิดขวาที่ทางแยก')+nm;
+    case'end of road':return(D[mod]||'เลี้ยว')+' สุดทาง'+nm;
+    case'continue':case'new name':return(!mod||mod==='straight'?'ตรงไป':D[mod])+(s.name?' ตาม '+s.name:'');
+    default:return(D[mod]||'ตรงไป')+nm}}
+async function setDest(dest){
+  if(!lastFix){toast('ยังหาตำแหน่ง GPS ไม่เจอ');return}
+  const sh=$('#sheet');sh.classList.remove('hide');sh.innerHTML='<p class="mute">กำลังหาเส้นทางสำหรับจักรยาน…</p>';
+  try{plan=await getRoute(dest)}catch(e){sh.innerHTML='<p>หาเส้นทางไม่ได้ ลองเลือกจุดอื่น</p><button class="btn" id="shX">ปิด</button>';$('#shX').onclick=clearPlan;return}
+  drawRoute(plan);map.fitBounds(routeLine.getBounds(),{padding:[40,40]});follow=false;$('#mFollow').classList.remove('on');
+  const min=plan.dist/1000/25*60;
+  sh.innerHTML=`<h3>${esc(dest.name)}</h3><div class="kv"><div><b class="num">${f1(plan.dist/1000)}</b><span class="mute">กม.</span></div><div><b class="num">${Math.round(min)}</b><span class="mute">นาที (ที่ 25 กม./ชม.)</span></div><div><b class="num">${plan.steps.length-1}</b><span class="mute">จุดเลี้ยว</span></div></div>
+   <ol class="steps">${plan.steps.slice(1).map(s=>`<li><span>${esc(s.text)}</span><span class="mute num">${s.dist?f1(s.dist/1000)+' กม.':''}</span></li>`).join('')}</ol>
+   <div class="row2"><button class="btn" id="shX">ยกเลิก</button><button class="btn p" id="shGo">เริ่มนำทาง</button></div>`;
+  $('#shX').onclick=clearPlan;
+  $('#shGo').onclick=()=>{nav=Object.assign(plan,{idx:1,w1:false,w2:false,off:0,lastRe:Date.now()});sh.classList.add('hide');follow=true;$('#mFollow').classList.add('on');
+    if(status!=='run')startRide();say('เริ่มนำทาง ระยะ '+distTxt(plan.dist));navUpdate(lastFix.ll)}}
+function drawRoute(p){if(routeLine)map.removeLayer(routeLine);if(destMk)map.removeLayer(destMk);
+  routeLine=L.polyline(p.coords,{color:'#3aa8ff',weight:7,opacity:.85}).addTo(map);
+  destMk=L.circleMarker([p.dest.lat,p.dest.lng],{radius:9,color:'#fff',weight:3,fillColor:'#ff5b24',fillOpacity:1}).addTo(map)}
+function clearPlan(){plan=null;$('#sheet').classList.add('hide');if(!nav){if(routeLine)map.removeLayer(routeLine);if(destMk)map.removeLayer(destMk);routeLine=destMk=null}}
+function endNav(){nav=null;$$('.navb').forEach(b=>b.classList.add('hide'));if(map){if(routeLine)map.removeLayer(routeLine);if(destMk)map.removeLayer(destMk)}routeLine=destMk=null}
+function distToLine(p,line){const k=Math.cos(p[0]*Math.PI/180)*111320,P=[p[1]*k,p[0]*110540];let best=1e9;
+  for(let i=1;i<line.length;i++){const A=[line[i-1][1]*k,line[i-1][0]*110540],B=[line[i][1]*k,line[i][0]*110540],dx=B[0]-A[0],dy=B[1]-A[1],L2=dx*dx+dy*dy;
+    let t=L2?((P[0]-A[0])*dx+(P[1]-A[1])*dy)/L2:0;t=Math.max(0,Math.min(1,t));const ex=A[0]+t*dx-P[0],ey=A[1]+t*dy-P[1],d=Math.sqrt(ex*ex+ey*ey);if(d<best)best=d}return best}
+async function navUpdate(ll){const n=nav;if(!n)return;const s=n.steps[n.idx];if(!s){endNav();return}
+  const d=hav(ll,s.loc);
+  if(d<22){if(s.type==='arrive'){say('ถึงจุดหมายแล้ว');toast('ถึงจุดหมายแล้ว');endNav();return}n.idx++;n.w1=n.w2=false;return navUpdate(ll)}
+  if(d<220&&d>70&&!n.w1){n.w1=true;say('อีก '+distTxt(d)+' '+s.text)}
+  if(d<=70&&!n.w2){n.w2=true;n.w1=true;say(s.text)}
+  if(distToLine(ll,n.coords)>45){n.off++;if(n.off>=4&&Date.now()-n.lastRe>25000){n.lastRe=Date.now();toast('ออกนอกเส้นทาง กำลังหาเส้นทางใหม่');say('ออกนอกเส้นทาง กำลังคำนวณใหม่');
+      try{const p=await getRoute(n.dest);Object.assign(n,p,{idx:1,w1:false,w2:false,off:0});drawRoute(n)}catch(e){}}}else n.off=0;
+  renderNav(d)}
+const ANG={straight:0,'slight right':40,right:90,'sharp right':135,uturn:180,'sharp left':-135,left:-90,'slight left':-40};
+function renderNav(d){const n=nav;if(!n)return;const s=n.steps[n.idx];let rem=d;for(let k=n.idx;k<n.steps.length;k++)rem+=n.steps[k].dist;
+  const eta=new Date(Date.now()+rem/Math.max(curSpd(),5)*1000);
+  const icon=s.type==='arrive'?'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M5 21V4h11l-2 4 2 4H5"/></svg>'
+    :`<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(${ANG[s.mod]||0}deg)"><path d="M12 21V5M5 11l7-7 7 7"/></svg>`;
+  $$('.navb').forEach(b=>{b.classList.remove('hide');b.innerHTML=`${icon}<div><div class="d">${d>=1000?f1(d/1000)+' กม.':Math.round(d/10)*10+' ม.'}</div><div class="t">${esc(s.text)}</div><div class="r">เหลือ ${f1(rem/1000)} กม. · ถึงราว ${thTime(eta)}</div></div><button class="xnav">จบ</button>`});
+  $$('.xnav').forEach(b=>b.onclick=endNav)}
+
+/* ---------- tabs / modal ---------- */
+function show(v){$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='map'){initMap();setTimeout(()=>{map&&map.invalidateSize();if(follow&&lastFix&&map)map.setView(lastFix.ll,Math.max(map.getZoom(),15))},60)}
+  if(v==='stat')renderStats();if(v==='goal')renderGoals();if(v==='set')renderSet();window.scrollTo(0,0)}
+$$('#tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+let mMap=null;
+function openModal(h){$('#mbox').innerHTML=h;$('#modal').classList.remove('hide')}
+function closeModal(){if(mMap){mMap.remove();mMap=null}$('#modal').classList.add('hide')}
+$('#modal').onclick=e=>{if(e.target.id==='modal'&&status!=='pause')closeModal()};
+const tileH=(b,s)=>`<div class="tile"><b class="num">${b}</b><span>${s}</span></div>`;
+
+/* ---------- goals ---------- */
+const weekStart=t=>{const x=new Date(t);x.setHours(0,0,0,0);x.setDate(x.getDate()-(x.getDay()+6)%7);return x.getTime()};
+const sumKm=(a,b)=>RIDES.filter(r=>r.start>=a&&r.start<b).reduce((s,r)=>s+r.dist,0)/1000;
+function ringSvg(p,color){const C=2*Math.PI*52;return `<svg viewBox="0 0 130 130"><circle cx="65" cy="65" r="52" fill="none" stroke="var(--panel2)" stroke-width="12"/><circle cx="65" cy="65" r="52" fill="none" stroke="${color}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C*Math.min(1,p)} ${C}" transform="rotate(-90 65 65)"/><text x="65" y="72" text-anchor="middle" font-family="Barlow Condensed" font-weight="700" font-size="26" fill="var(--ink)">${Math.round(p*100)}%</text></svg>`}
+function renderGoals(){const now=Date.now(),ws=weekStart(now),ms=new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime();
+  const wk=sumKm(ws,Infinity),mk=sumKm(ms,Infinity);
+  const dLeft=7-((new Date().getDay()+6)%7);
+  $('#rings').innerHTML=`<div class="card ring">${ringSvg(wk/(G.weekKm||1),'var(--acc)')}<div class="v num">${f1(wk)} / ${G.weekKm}</div><div class="l">กม. สัปดาห์นี้ · เหลือ ${dLeft} วัน</div></div>
+   <div class="card ring">${ringSvg(mk/(G.monthKm||1),'var(--ok)')}<div class="v num">${f1(mk)} / ${G.monthKm}</div><div class="l">กม. เดือนนี้</div></div>`;
+  let st=0,w=ws;if(sumKm(ws,Infinity)<G.weekKm)w-=7*864e5;
+  while(G.weekKm>0&&sumKm(w,w+7*864e5)>=G.weekKm&&st<520){st++;w-=7*864e5}
+  $('#streak').textContent=st;
+  $('#gWeek').value=G.weekKm;$('#gMonth').value=G.monthKm;$('#gRide').value=G.rideKm;$('#gMin').value=G.rideMin}
+[['#gWeek','weekKm'],['#gMonth','monthKm'],['#gRide','rideKm'],['#gMin','rideMin']].forEach(([id,k])=>$(id).addEventListener('change',e=>{G[k]=Math.max(0,+e.target.value||0);saveGoal();renderGoals();renderRide()}));
+
+/* ---------- stats ---------- */
+function renderStats(){
+  const tot=RIDES.reduce((a,r)=>(a.d+=r.dist,a.t+=r.moving,a.g+=r.gain,a.k+=r.kcal,a),{d:0,t:0,g:0,k:0});
+  $('#tot').innerHTML=tileH(f1(tot.d/1000),'กม. ทั้งหมด')+tileH(RIDES.length,'ครั้งที่ปั่น')+tileH((tot.t/3600).toFixed(1),'ชั่วโมงบนอาน')+tileH(Math.round(tot.g).toLocaleString(),'ม. ที่ไต่ขึ้น')+tileH(Math.round(tot.k).toLocaleString(),'แคลอรี่ที่เผาผลาญ')+tileH(tot.t?f1(tot.d/tot.t*3.6):'0.0','ความเร็วเฉลี่ยรวม');
+  const ws=weekStart(Date.now()),weeks=[];for(let i=7;i>=0;i--){const a=ws-i*7*864e5;weeks.push({a,km:sumKm(a,a+7*864e5)})}
+  const mx=Math.max(G.weekKm,...weeks.map(w=>w.km),1);
+  $('#wchart').innerHTML=`<div class="gl" style="bottom:${G.weekKm/mx*100*0.78+14}%" title="เป้า"></div>`+weeks.map(w=>`<div class="col"><div class="b ${w.km>=G.weekKm&&G.weekKm?'hit':''}" style="height:${w.km/mx*78}%"><em>${w.km?Math.round(w.km):''}</em></div><span>${new Date(w.a).toLocaleDateString('th-TH',{day:'numeric',month:'short'})}</span></div>`).join('');
+  const best=(f,min)=>RIDES.filter(min||(()=>true)).reduce((b,r)=>!b||f(r)>f(b)?r:b,null);
+  const L=best(r=>r.dist),F=best(r=>r.moving?r.dist/r.moving:0,r=>r.dist>=10000),M=best(r=>r.max),C=best(r=>r.gain);
+  $('#pr').innerHTML=tileH(L?f1(L.dist/1000):'-','ไกลที่สุด กม.')+tileH(F?f1(F.dist/F.moving*3.6):'-','เฉลี่ยเร็วสุด (≥10 กม.)')+tileH(M?f1(M.max*3.6):'-','ความเร็วสูงสุด กม./ชม.')+tileH(C?Math.round(C.gain):'-','ไต่มากสุด ม.');
+  $('#hist').innerHTML=RIDES.length?RIDES.map(r=>`<button class="hi" data-id="${r.id}"><div class="k"><b class="num">${f1(r.dist/1000)}</b><span>กม.</span></div><div class="m"><b>${esc(r.name)}</b><span>${thDate(r.start)} ${thTime(r.start)} · ${hms(r.moving)} · ${f1(r.moving?r.dist/r.moving*3.6:0)} กม./ชม.</span></div></button>`).join('')
+    :'<div class="empty card">ยังไม่มีประวัติ — กดแท็บ "ปั่น" แล้วเริ่มปั่นครั้งแรกได้เลย</div>';
+  $$('#hist .hi').forEach(b=>b.onclick=()=>openRide(+b.dataset.id))}
+function openRide(id){const r=RIDES.find(x=>x.id===id);if(!r)return;
+  openModal(`<h2 style="margin-bottom:2px">${esc(r.name)}</h2><div class="mute">${thDate(r.start)} · ${thTime(r.start)}–${thTime(r.end)}</div>
+  <div class="mmap" id="mmap"></div>
+  <div class="tot">${tileH(f2(r.dist/1000),'ระยะ กม.')}${tileH(hms(r.moving),'เวลาปั่น')}${tileH(f1(r.moving?r.dist/r.moving*3.6:0),'เฉลี่ย กม./ชม.')}${tileH(f1(r.max*3.6),'สูงสุด กม./ชม.')}${tileH(Math.round(r.gain),'ไต่ขึ้น ม.')}${tileH(Math.round(r.kcal),'แคลอรี่')}${tileH(r.avgCad?Math.round(r.avgCad):'-','รอบขาเฉลี่ย')}${tileH(r.avgHr?Math.round(r.avgHr)+' / '+r.maxHr:'-','หัวใจ เฉลี่ย/สูงสุด')}</div>
+  <h4>กราฟความเร็ว</h4><div class="card spdchart" id="spdc"><svg></svg></div>
+  <div class="row2" style="margin-top:14px"><button class="btn" id="rDel">ลบ</button><button class="btn" id="rGpx">ไฟล์ GPX</button><button class="btn p" id="rX">ปิด</button></div>
+  <p class="note">ไฟล์ GPX นำไปอัปโหลดเข้า Strava หรือ Garmin Connect ได้</p>`);
+  const ll=r.pts.map(p=>[p[0],p[1]]);
+  if(window.L&&ll.length>1){mMap=L.map('mmap',{zoomControl:false,attributionControl:false,dragging:true});L.tileLayer((TILES[S.mapStyle]||TILES.dark)[0],{subdomains:'abcd'}).addTo(mMap);const pl=L.polyline(ll,{color:'#ff5b24',weight:4}).addTo(mMap);mMap.fitBounds(pl.getBounds(),{padding:[16,16]})}
+  else $('#mmap').innerHTML='<div class="empty">ไม่มีข้อมูลเส้นทาง</div>';
+  const svg=$('#spdc svg'),W=svg.clientWidth||320,H=svg.clientHeight||110,sp=r.pts.map(p=>p[4]||0);
+  if(sp.length>1){const mx=Math.max(...sp,10),pts=sp.map((v,i)=>`${(i/(sp.length-1)*W).toFixed(1)},${(H-6-v/mx*(H-16)).toFixed(1)}`).join(' ');
+    svg.innerHTML=`<polygon points="0,${H} ${pts} ${W},${H}" fill="var(--acc)" opacity=".18"/><polyline points="${pts}" fill="none" stroke="var(--acc)" stroke-width="2"/><text x="4" y="12" font-size="11" fill="var(--mute)">${Math.round(mx)} กม./ชม.</text>`}
+  let armed=false;
+  $('#rDel').onclick=async e=>{if(!armed){armed=true;e.target.textContent='แตะอีกครั้งเพื่อลบ';return}await DB.del(id);await loadRides();closeModal();renderStats();renderGoals();toast('ลบแล้ว')};
+  $('#rGpx').onclick=()=>download(`joeride-${new Date(r.start).toISOString().slice(0,10)}.gpx`,toGpx(r),'application/gpx+xml');
+  $('#rX').onclick=closeModal}
+function toGpx(r){return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="JOE Ride" xmlns="http://www.topografix.com/GPX/1/1"><metadata><time>${new Date(r.start).toISOString()}</time></metadata><trk><name>${esc(r.name)}</name><type>cycling</type><trkseg>${r.pts.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}">${p[3]!=null?`<ele>${p[3]}</ele>`:''}<time>${new Date(p[2]).toISOString()}</time></trkpt>`).join('')}</trkseg></trk></gpx>`}
+
+/* ---------- settings ---------- */
+function renderSet(){$('#sW').value=S.weight;$('#sB').value=S.bike;$('#sWheel').value=S.wheel;$('#sRing').value=S.rings;$('#sCass').value=S.cass;$('#sHrMax').value=S.hrMax;
+  $('#sCadLo').value=S.cadLo;$('#sCadHi').value=S.cadHi;$('#sVoice').checked=S.voice;$('#sAnn').value=S.ann;$('#sAuto').checked=S.autoPause;$('#sTheme').value=S.theme;$('#sSim').checked=!!sim;
+  $('#sCscTxt').textContent=sens.csc?'เชื่อมต่อ: '+sens.csc:'ยังไม่ได้เชื่อม';$('#sHrTxt').textContent=sens.hr?'เชื่อมต่อ: '+sens.hr:'ยังไม่ได้เชื่อม';
+  $('#bCsc').textContent=sens.csc?'เชื่อมแล้ว':'เชื่อมต่อ';$('#bHr').textContent=sens.hr?'เชื่อมแล้ว':'เชื่อมต่อ'}
+const num=(id,k)=>$(id).addEventListener('change',e=>{S[k]=+e.target.value||DEF_SET[k];saveSet();renderRide()});
+num('#sW','weight');num('#sB','bike');num('#sWheel','wheel');num('#sHrMax','hrMax');num('#sCadLo','cadLo');num('#sCadHi','cadHi');num('#sAnn','ann');
+$('#sRing').onchange=e=>{S.rings=e.target.value;gear.r=0;saveSet();renderRide()};
+$('#sCass').onchange=e=>{S.cass=e.target.value;gear.c=Math.min(gear.c,cogs().length-1);saveSet();renderRide()};
+$('#sVoice').onchange=e=>{S.voice=e.target.checked;saveSet();if(S.voice)say('เปิดเสียงแจ้งเตือนแล้ว')};
+$('#sAuto').onchange=e=>{S.autoPause=e.target.checked;saveSet()};
+$('#sTheme').onchange=e=>{S.theme=e.target.value;saveSet();applyTheme()};
+$('#bCsc').onclick=()=>!sens.csc&&connectCSC();$('#bHr').onclick=()=>!sens.hr&&connectHR();
+$('#bExp').onclick=()=>download(`joeride-backup-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify({app:'JOE Ride',v:1,settings:S,goals:G,rides:RIDES}),'application/json');
+$('#bImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(!Array.isArray(j.rides))throw 0;
+  for(const r of j.rides)if(r&&r.id&&Array.isArray(r.pts))await DB.put(r);if(j.goals){Object.assign(G,j.goals);saveGoal()}
+  await loadRides();toast('นำเข้า '+j.rides.length+' รายการแล้ว');renderStats();renderGoals()}catch(err){toast('ไฟล์ไม่ถูกต้อง')}e.target.value=''};
+$('#sSim').onchange=e=>e.target.checked?simStart():simStop();
+
+/* ---------- simulation ---------- */
+function simStart(){stopGps();const base=lastFix?lastFix.ll:[14.8818,103.4936],R0=.012;let ang=0;
+  sim=setInterval(()=>{const now=Date.now(),v=(27+6*Math.sin(now/25000)+2*Math.sin(now/4000))/3.6;ang+=v/(R0*111000);
+    sensCad=88+9*Math.sin(now/9000);lastCadT=now;hrNow=Math.round(138+14*Math.sin(now/30000));lastHrT=now;
+    onPos({coords:{latitude:base[0]+R0*Math.sin(ang),longitude:base[1]+R0*(Math.cos(ang)-1)/Math.cos(base[0]*Math.PI/180),accuracy:5,speed:v,altitude:160+18*Math.sin(ang*3)},timestamp:now})},1000);
+  toast('เปิดโหมดจำลองแล้ว กดเริ่มปั่นได้เลย');renderRide()}
+function simStop(){clearInterval(sim);sim=null;hrNow=0;sensCad=0;lastFix=null;gpsSpd=0;startGps();renderRide();toast('ปิดโหมดจำลอง กลับมาใช้ GPS จริง')}
+
+/* ---------- boot ---------- */
+(async()=>{
+  await DB.open();await loadRides();
+  renderCtrl();renderRide();renderChips();startGps();
+  const live=LS.get('jr_live',null);
+  if(live&&live.R){openModal(`<h2>พบการปั่นที่ยังไม่จบ</h2><p class="note">เริ่มเมื่อ ${thDate(live.R.start)} ${thTime(live.R.start)} · ระยะ ${f2(live.R.dist/1000)} กม. · ${hms(live.R.moving)}</p><div class="row2" style="margin-top:14px"><button class="btn" id="lvNo">ทิ้ง</button><button class="btn p" id="lvYes">ทำต่อ</button></div>`);
+    $('#lvYes').onclick=()=>{R=live.R;status='pause';closeModal();renderCtrl();renderRide()};
+    $('#lvNo').onclick=()=>{LS.del('jr_live');closeModal()}}
+  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+}
+</script>
+</body>
+</html>

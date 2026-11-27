@@ -646,7 +646,7 @@ function delRoom(id){
 /* ---------- settings ---------- */
 function renderSettings(){
   const s=S.settings;
-  V(`<a class="linecard noprint" href="https://line.me/R/ti/p/@920hqdqw" target="_blank" rel="noopener" style="margin-bottom:12px"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#fff" d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s6-3.5 8.2-6C21.5 14.2 22 12.7 22 11c0-4.4-4.5-8-10-8z"/></svg><span>แอด LINE "JOE ระบบงานง่าย"<br><small style="font-weight:400">ถามวิธีใช้ แจ้งปัญหา ขอฟีเจอร์ใหม่</small></span></a><div class="card"><div class="h">🏢 ข้อมูลหอพัก</div>
+  V(`<a class="linecard noprint" href="https://line.me/R/ti/p/@920hqdqw" target="_blank" rel="noopener" style="margin-bottom:12px"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#fff" d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s6-3.5 8.2-6C21.5 14.2 22 12.7 22 11c0-4.4-4.5-8-10-8z"/></svg><span>แอด LINE "JOE ระบบงานง่าย"<br><small style="font-weight:400">ถามวิธีใช้ แจ้งปัญหา ขอฟีเจอร์ใหม่</small></span></a><button class="linecard noprint" onclick="inviteFriend()" style="width:100%;border:0;font:inherit;font-weight:600;cursor:pointer;margin-bottom:12px;background:#fff;color:#06C755;border:2px solid #06C755;text-align:left">🎁<span>ชวนเพื่อนเจ้าของหอลองใช้<br><small style="font-weight:400;color:#555">ส่งลิงก์แอปให้เพื่อนทาง LINE ใช้ฟรีเหมือนกัน</small></span></button><div class="card"><div class="h">🏢 ข้อมูลหอพัก</div>
     <label>ชื่อหอพัก<input id="s_name" value="${esc(s.name)}"></label>
     <label>เบอร์ติดต่อ<input id="s_phone" type="tel" value="${esc(s.phone)}"></label>
     <label>ชื่อผู้ให้เช่า (ใช้ในสัญญา)<input id="s_ownerName" value="${esc(s.ownerName)}"></label>
@@ -1149,6 +1149,12 @@ try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!location.hos
 (function(){let p=null;try{p=new URLSearchParams(location.search).get('pay')}catch(e){}
   if(p){try{renderPayPage(b64d(p))}catch(e){document.body.innerHTML='<main><div class="card empty">ลิงก์ไม่ถูกต้อง</div></main>'}return}
   load();buildMonths();go('home');})();
+</script>
+<script>
+function inviteFriend(){
+  var t='ดีครับ ลองแอปนี้ดู ใช้ฟรี 🙏\nJOE หอพัก จดมิเตอร์ ออกบิลค่าเช่า ส่งบิลให้ลูกหอทาง LINE ไม่ต้องสมัคร\n\n👉 https://platikarn-collab.github.io/joe/dorm/?ref=invite\n\nเปิดแล้วจะมีหอตัวอย่างให้กดเล่นก่อน อยากใช้จริงไปที่ ตั้งค่า → ล้างข้อมูลทั้งหมด แล้วใส่ห้องของตัวเอง';
+  window.open('https://line.me/R/share?text='+encodeURIComponent(t),'_blank');
+}
 </script>
 </body>
 </html>

@@ -1,0 +1,15 @@
+{
+  "name": "เพื่อนช่างแอร์ — ผู้ช่วยช่างแอร์ by JOE",
+  "short_name": "เพื่อนช่างแอร์",
+  "description": "ระบบจัดการงานช่างแอร์บนมือถือ รับนัด แจ้งลูกค้าทาง LINE ออกบิล เตือนล้างแอร์อัตโนมัติ",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#1E3A8A",
+  "lang": "th",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

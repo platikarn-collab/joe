@@ -395,8 +395,8 @@ function calcBill(r,p,c,old={}){
   const s=S.settings;
   const wU=r2(Math.max(0,c.w-p.w)),eU=r2(Math.max(0,c.e-p.e));
   const wAmt=r2(Math.max(wU*(+s.waterRate||0),+s.waterMin||0)),eAmt=r2(Math.max(eU*(+s.elecRate||0),+s.elecMin||0));
-  const rent=+r.rent||0,fee=+r.fee||0,other=+old.other||0;
-  return{no:r.no,tenant:r.tenant,rent,wPrev:p.w,wCur:c.w,wUnits:wU,wAmt,ePrev:p.e,eCur:c.e,eUnits:eU,eAmt,feeLabel:r.feeLabel||'ค่าบริการ',fee,other,otherNote:old.otherNote||'',
+  const rent=+r.rent||0,fee=+r.fee||0,other=+old.other||0,wRate=+s.waterRate||0,eRate=+s.elecRate||0;
+  return{no:r.no,tenant:r.tenant,rent,wPrev:p.w,wCur:c.w,wUnits:wU,wAmt,wRate,ePrev:p.e,eCur:c.e,eUnits:eU,eAmt,eRate,feeLabel:r.feeLabel||'ค่าบริการ',fee,other,otherNote:old.otherNote||'',
     total:r2(rent+wAmt+eAmt+fee+other),paid:!!old.paid,paidDate:old.paidDate||'',payments:old.payments||null,warn:c.w<p.w||c.e<p.e};
 }
 
@@ -526,7 +526,7 @@ function renderBills(){
 function billText(k,id,remind){
   const b=S.bills[k][id],s=S.settings;ensureInv(k,id);
   let t=(remind?'⏰ แจ้งเตือนค้างชำระ\n':'')+`🏠 ${s.name}\nใบแจ้งหนี้ ${b.inv} · ห้อง ${b.no} — ${monthLabel(k)}\nผู้เช่า: ${b.tenant}\n──────────\n`;
-  t+=`ค่าห้อง: ${baht(b.rent)} บาท\n💧 ค่าน้ำ: ${b.wPrev}→${b.wCur} (${b.wUnits} หน่วย) ${baht(b.wAmt)} บาท\n⚡ ค่าไฟ: ${b.ePrev}→${b.eCur} (${b.eUnits} หน่วย) ${baht(b.eAmt)} บาท\n`;
+  t+=`ค่าห้อง: ${baht(b.rent)} บาท\n💧 ค่าน้ำ: ${b.wPrev}→${b.wCur} (${b.wUnits} หน่วย${rateTxt(b,'w')}) ${baht(b.wAmt)} บาท\n⚡ ค่าไฟ: ${b.ePrev}→${b.eCur} (${b.eUnits} หน่วย${rateTxt(b,'e')}) ${baht(b.eAmt)} บาท\n`;
   if(b.fee)t+=`${b.feeLabel}: ${baht(b.fee)} บาท\n`;
   if(b.other)t+=`${b.otherNote||'ค่าอื่นๆ'}: ${baht(b.other)} บาท\n`;
   t+=`──────────\n💰 รวม ${baht(b.total)} บาท\n`;
@@ -546,12 +546,12 @@ function openBill(k,id){ensureInv(k,id);
   sheet(`<div class="sh-h"><div><div class="h">ห้อง ${esc(b.no)} · ${monthLabel(k)}</div><div class="mut">${esc(b.tenant)}</div></div><button class="x" onclick="closeM()">✕</button></div>
   <table class="bill">
     <tr><td>ค่าห้อง</td><td>${baht(b.rent)}</td></tr>
-    <tr><td>💧 ค่าน้ำ<div class="sm mut">${b.wPrev} → ${b.wCur} = ${b.wUnits} หน่วย</div></td><td>${baht(b.wAmt)}</td></tr>
-    <tr><td>⚡ ค่าไฟ<div class="sm mut">${b.ePrev} → ${b.eCur} = ${b.eUnits} หน่วย</div></td><td>${baht(b.eAmt)}</td></tr>
+    <tr><td>💧 ค่าน้ำ<div class="sm mut">${b.wPrev} → ${b.wCur} = ${b.wUnits} หน่วย${rateTxt(b,'w')}</div></td><td>${baht(b.wAmt)}</td></tr>
+    <tr><td>⚡ ค่าไฟ<div class="sm mut">${b.ePrev} → ${b.eCur} = ${b.eUnits} หน่วย${rateTxt(b,'e')}</div></td><td>${baht(b.eAmt)}</td></tr>
     ${b.fee?`<tr><td>${esc(b.feeLabel)}</td><td>${baht(b.fee)}</td></tr>`:''}
     ${b.other?`<tr><td>${esc(b.otherNote||'ค่าอื่นๆ')}</td><td>${baht(b.other)}</td></tr>`:''}
     <tr class="tot"><td>รวม</td><td>${baht(b.total)} ฿</td></tr>
-  </table>${qr}
+  </table>${(()=>{const rw=usageRows(id,k),f=rw.length?usageFlag(rw,rw.length-1):{};return (f.w?`<div class="hint sm">💧 น้ำเดือนนี้สูงกว่าปกติ (เฉลี่ย ${f.aw} หน่วย) อาจมีจุดรั่วซึม</div>`:'')+(f.e?`<div class="hint sm">⚡ ไฟเดือนนี้สูงกว่าปกติ (เฉลี่ย ${f.ae} หน่วย)</div>`:'')})()}<button class="btn block" style="margin:6px 0" onclick="openUsage('${id}')">📊 ดูประวัติน้ำ-ไฟย้อนหลังของห้องนี้</button>${qr}
   <button class="btn pri block big" onclick="billImage('${k}','${id}')">🖼️ รูปบิล + QR ส่ง LINE ผู้เช่า</button>
   <div class="act">
     <a class="btn line" href="${lineUrl(billText(k,id,!b.paid&&k<monthKey(new Date())))}" target="_blank" rel="noopener">💬 ส่งข้อความ</a>
@@ -607,6 +607,7 @@ function renderRooms(){
 function editRoom(id){
   const r=id?room(id):{no:'',rent:'',tenant:'',phone:'',deposit:'',moveIn:'',wStart:'',eStart:'',feeLabel:'อินเทอร์เน็ต',fee:'',note:''};
   sheet(`<div class="sh-h"><div class="h">${id?'แก้ไขห้อง '+esc(r.no):'เพิ่มห้องใหม่'}</div><button class="x" onclick="closeM()">✕</button></div>
+  ${id?`<button class="btn block" style="margin:0 0 10px" onclick="openUsage('${id}')">📊 ประวัติการใช้น้ำ-ไฟย้อนหลัง</button>`:''}
   <div class="grid2"><label>เลขห้อง *<input id="f_no" value="${esc(r.no)}"></label><label>ค่าห้อง/เดือน *<input id="f_rent" type="number" inputmode="decimal" value="${esc(r.rent)}"></label></div>
   <div class="sec">ผู้เช่า <span class="sm mut">(เว้นว่าง = ห้องว่าง)</span></div>
   <label>ชื่อผู้เช่า<input id="f_tenant" value="${esc(r.tenant)}"></label>
@@ -646,7 +647,7 @@ function delRoom(id){
 /* ---------- settings ---------- */
 function renderSettings(){
   const s=S.settings;
-  V(`<a class="linecard noprint" href="https://line.me/R/ti/p/@920hqdqw" target="_blank" rel="noopener" style="margin-bottom:12px"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#fff" d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s6-3.5 8.2-6C21.5 14.2 22 12.7 22 11c0-4.4-4.5-8-10-8z"/></svg><span>แอด LINE "JOE ระบบงานง่าย"<br><small style="font-weight:400">ถามวิธีใช้ แจ้งปัญหา ขอฟีเจอร์ใหม่</small></span></a><button class="linecard noprint" onclick="inviteFriend()" style="width:100%;border:0;font:inherit;font-weight:600;cursor:pointer;margin-bottom:12px;background:#fff;color:#06C755;border:2px solid #06C755;text-align:left">🎁<span>ชวนเพื่อนเจ้าของหอลองใช้<br><small style="font-weight:400;color:#555">ส่งลิงก์แอปให้เพื่อนทาง LINE ใช้ฟรีเหมือนกัน</small></span></button><div class="card"><div class="h">🏢 ข้อมูลหอพัก</div>
+  V(`<a class="linecard noprint" href="https://line.me/R/ti/p/@920hqdqw" target="_blank" rel="noopener" style="margin-bottom:12px"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#fff" d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s6-3.5 8.2-6C21.5 14.2 22 12.7 22 11c0-4.4-4.5-8-10-8z"/></svg><span>แอด LINE "JOE ระบบงานง่าย"<br><small style="font-weight:400">ถามวิธีใช้ แจ้งปัญหา ขอฟีเจอร์ใหม่</small></span></a><button class="linecard noprint" onclick="inviteFriend()" style="width:100%;border:0;font:inherit;font-weight:600;cursor:pointer;margin-bottom:12px;background:#fff;color:#06C755;border:2px solid #06C755;text-align:left">🎁<span>ชวนเพื่อนเจ้าของหอลองใช้<br><small style="font-weight:400;color:#555">ส่งลิงก์แอปให้เพื่อนทาง LINE ใช้ฟรีเหมือนกัน</small></span></button><div class="card"><div class="h">🔒 ความปลอดภัยของข้อมูล</div><div class="sm">ข้อมูลหอ ผู้เช่า และบิลทั้งหมด <b>เก็บอยู่ในเครื่องนี้เท่านั้น</b> ไม่ได้ส่งขึ้นเซิร์ฟเวอร์ ผู้พัฒนา (JOE) หรือใครก็ตาม<b>เข้าดูไม่ได้</b><br>• ตั้งรหัสล็อกหน้าจอมือถือ เพราะใครถือเครื่องนี้ก็เปิดแอปได้<br>• สำรองข้อมูลทุกสิ้นเดือน (ด้านล่าง) กันมือถือหาย/เสีย</div></div><div class="card"><div class="h">🏢 ข้อมูลหอพัก</div>
     <label>ชื่อหอพัก<input id="s_name" value="${esc(s.name)}"></label>
     <label>เบอร์ติดต่อ<input id="s_phone" type="tel" value="${esc(s.phone)}"></label>
     <label>ชื่อผู้ให้เช่า (ใช้ในสัญญา)<input id="s_ownerName" value="${esc(s.ownerName)}"></label>
@@ -851,6 +852,25 @@ function lateBox(k,id){const b=S.bills[k][id];if(b.paid)return'';const d=daysLat
   return `<div class="hint sm">⏰ เลยกำหนดชำระ ${d} วัน${f&&!has?` · ค่าปรับตามที่ตั้งไว้ ${baht(f)} บาท <button class="btn sm" onclick="addLate('${k}','${id}')">เพิ่มเข้าบิล</button>`:''}${!f?' · ตั้งค่าปรับได้ในหน้าตั้งค่า':''}</div>`}
 function addLate(k,id){const b=S.bills[k][id],f=lateFee(k),d=daysLate(k);b.other=r2((+b.other||0)+f);b.otherNote=((b.otherNote?b.otherNote+' + ':'')+'ค่าปรับจ่ายช้า '+d+' วัน');
   b.total=r2(b.rent+b.wAmt+b.eAmt+b.fee+b.other);syncPaid(b);save();toast('เพิ่มค่าปรับแล้ว');openBill(k,id);render()}
+function rateTxt(b,t){const r=t==='w'?(b.wRate!=null?b.wRate:+S.settings.waterRate||0):(b.eRate!=null?b.eRate:+S.settings.elecRate||0),u=t==='w'?b.wUnits:b.eUnits,a=t==='w'?b.wAmt:b.eAmt;return ' × '+r+' ฿'+(a>r2(u*r)+0.001?' (ขั้นต่ำ)':'')}
+function usageRows(id,uptoK){return Object.keys(S.bills).sort().filter(k=>(!uptoK||k<=uptoK)&&S.bills[k][id]).slice(-12).map(k=>({k,b:S.bills[k][id]}))}
+function usageFlag(rows,i){const prev=rows.slice(Math.max(0,i-3),i).map(x=>x.b);if(prev.length<2)return{};const aw=prev.reduce((a,x)=>a+x.wUnits,0)/prev.length,ae=prev.reduce((a,x)=>a+x.eUnits,0)/prev.length,b=rows[i].b;
+  return{w:b.wUnits>Math.max(aw*1.8,aw+5),e:b.eUnits>Math.max(ae*1.8,ae+40),aw:r2(aw),ae:r2(ae)}}
+function openUsage(id){const r=room(id),rows=usageRows(id);
+  if(!rows.length){toast('ห้องนี้ยังไม่มีบิล');return}
+  const mw=Math.max(1,...rows.map(x=>x.b.wUnits)),me=Math.max(1,...rows.map(x=>x.b.eUnits));
+  const aw=r2(rows.reduce((a,x)=>a+x.b.wUnits,0)/rows.length),ae=r2(rows.reduce((a,x)=>a+x.b.eUnits,0)/rows.length);
+  let flags=0;const tr=rows.map((x,i)=>{const f=usageFlag(rows,i);if(f.w||f.e)flags++;
+    const bar=(v,m,c,bad)=>`<div style="display:flex;align-items:center;gap:6px"><div style="height:8px;border-radius:4px;background:${bad?'#d9480f':c};width:${Math.max(4,Math.round(v/m*70))}px"></div><span${bad?' style="color:#d9480f;font-weight:700"':''}>${x.b[c==='#3b82f6'?'wUnits':'eUnits']}</span></div>`;
+    return `<tr><td>${monthLabel(x.k).replace(/ (\d{2})(\d{2})$/,' $2')}</td><td>${bar(x.b.wUnits,mw,'#3b82f6',f.w)}</td><td>${bar(x.b.eUnits,me,'#f59e0b',f.e)}</td><td style="text-align:right">${baht(x.b.total)}</td></tr>`}).join('');
+  const last=usageFlag(rows,rows.length-1);let adv='';
+  if(last.w)adv+=`<div class="hint sm">💧 เดือนล่าสุดใช้น้ำสูงกว่าปกติ (เฉลี่ย ${last.aw} หน่วย) — ตรวจก๊อก ชักโครก ท่อใต้ซิงก์ ว่ามีน้ำรั่วซึมไหม</div>`;
+  if(last.e)adv+=`<div class="hint sm">⚡ เดือนล่าสุดใช้ไฟสูงกว่าปกติ (เฉลี่ย ${last.ae} หน่วย) — ตรวจเลขมิเตอร์ แอร์/ตู้เย็น หรือไฟรั่ว</div>`;
+  sheet(`<div class="sh-h"><div><div class="h">📊 ประวัติน้ำ-ไฟ ห้อง ${esc(r.no)}</div><div class="mut">${esc(r.tenant||'')} · ${rows.length} เดือนล่าสุด</div></div><button class="x" onclick="closeM()">✕</button></div>
+  <div class="grid2" style="margin-bottom:8px"><div class="card" style="margin:0;padding:10px"><div class="sm mut">น้ำเฉลี่ย/เดือน</div><b>${aw} หน่วย</b></div><div class="card" style="margin:0;padding:10px"><div class="sm mut">ไฟเฉลี่ย/เดือน</div><b>${ae} หน่วย</b></div></div>
+  ${adv}${!adv&&!flags?'<div class="hint sm">✅ การใช้น้ำ-ไฟอยู่ในเกณฑ์ปกติ</div>':''}
+  <table class="bill" style="font-size:14px"><tr class="mut sm"><td>เดือน</td><td>น้ำ (หน่วย)</td><td>ไฟ (หน่วย)</td><td style="text-align:right">รวมบิล</td></tr>${tr}</table>
+  <div class="sm mut">ตัวเลขสีส้ม = สูงกว่าค่าเฉลี่ย 3 เดือนก่อนหน้าเกินปกติ ควรตรวจสอบ</div>`)}
 function abnormal(id,b){const hist=[];let kk=prevKey(cur);for(let i=0;i<6&&hist.length<3;i++){const x=(S.bills[kk]||{})[id];if(x)hist.push(x);kk=prevKey(kk)}
   if(hist.length<2)return'';const aw=hist.reduce((a,x)=>a+x.wUnits,0)/hist.length,ae=hist.reduce((a,x)=>a+x.eUnits,0)/hist.length;let m='';
   if(b.wUnits>Math.max(aw*1.8,aw+5))m+=`<div style="color:var(--warn)">💧 น้ำสูงกว่าปกติ (เฉลี่ย ${r2(aw)} หน่วย) — อาจมีน้ำรั่ว ลองตรวจก๊อก/ชักโครก</div>`;
@@ -1090,7 +1110,7 @@ function drawQR(ctx,text,x,y,size){const q=qrModules(text),n=q.getModuleCount(),
   for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))ctx.fillRect(x+off+c*cell,y+off+r*cell,cell,cell)}
 function makeBillCanvas(k,id){ensureInv(k,id);
   const s=S.settings,b=S.bills[k][id],W=720,F="'IBM Plex Sans Thai Looped','IBM Plex Sans Thai',sans-serif";
-  const rows=[['ค่าห้อง',b.rent],[`ค่าน้ำ  ${b.wPrev} → ${b.wCur} (${b.wUnits} หน่วย)`,b.wAmt],[`ค่าไฟ  ${b.ePrev} → ${b.eCur} (${b.eUnits} หน่วย)`,b.eAmt]];
+  const rows=[['ค่าห้อง',b.rent],[`ค่าน้ำ  ${b.wPrev} → ${b.wCur} (${b.wUnits} หน่วย${rateTxt(b,'w')})`,b.wAmt],[`ค่าไฟ  ${b.ePrev} → ${b.eCur} (${b.eUnits} หน่วย${rateTxt(b,'e')})`,b.eAmt]];
   if(b.fee)rows.push([b.feeLabel,b.fee]);if(b.other)rows.push([b.otherNote||'ค่าอื่นๆ',b.other]);
   const showQR=!b.paid&&s.promptpay&&typeof qrcode!=='undefined';
   const H=150+120+rows.length*56+80+(showQR?400:0)+(b.paid?110:110)+140;

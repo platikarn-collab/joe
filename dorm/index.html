@@ -506,7 +506,7 @@ function saveMeter(){
   const k=cur;let n=0;S.readings[k]=S.readings[k]||{};S.bills[k]=S.bills[k]||{};
   occRooms().forEach(r=>{const w=$('w_'+r.id).value,e=$('e_'+r.id).value;if(w===''||e==='')return;
     S.readings[k][r.id]={w:+w,e:+e};
-    const ob=S.bills[k][r.id]||{};S.bills[k][r.id]=calcBill(r,getPrev(r.id,k),{w:+w,e:+e},ob);S.bills[k][r.id].inv=ob.inv||nextInv(k);n++;});
+    const ob=S.bills[k][r.id]||{};S.bills[k][r.id]=calcBill(r,getPrev(r.id,k),{w:+w,e:+e},ob);S.bills[k][r.id].inv=ob.inv||nextInv(k);S.bills[k][r.id].readDate=(ob.wCur===+w&&ob.eCur===+e&&ob.readDate)||today();n++;});
   if(!n){toast('ยังไม่ได้กรอกเลขมิเตอร์');return}
   save();toast('ออกบิลแล้ว '+n+' ห้อง');go('bills');
 }
@@ -530,6 +530,7 @@ function billText(k,id,remind){
   if(b.fee)t+=`${b.feeLabel}: ${baht(b.fee)} บาท\n`;
   if(b.other)t+=`${b.otherNote||'ค่าอื่นๆ'}: ${baht(b.other)} บาท\n`;
   t+=`──────────\n💰 รวม ${baht(b.total)} บาท\n`;
+  if(b.remark)t+=`📝 หมายเหตุ: ${b.remark}\n`;
   if(b.paid)t+=`✅ ได้รับชำระแล้ว ${fmtDate(b.paidDate)}${methodsOf(b)?' ('+methodsOf(b)+')':''} ขอบคุณครับ\n`;
   else{if(paidSum(b))t+=`ชำระแล้ว ${baht(paidSum(b))} บาท · คงเหลือ ${baht(remain(b))} บาท\n`;
     t+=`📅 กรุณาชำระภายในวันที่ ${dueText(k)}\n`;if(s.payChannels)t+=`ช่องทางชำระ: ${s.payChannels}\n`;if(s.bankInfo)t+=`โอนเข้า: ${s.bankInfo}\n`;if(s.promptpay)t+=`พร้อมเพย์: ${s.promptpay}\n`;
@@ -551,8 +552,9 @@ function openBill(k,id){ensureInv(k,id);
     ${b.fee?`<tr><td>${esc(b.feeLabel)}</td><td>${baht(b.fee)}</td></tr>`:''}
     ${b.other?`<tr><td>${esc(b.otherNote||'ค่าอื่นๆ')}</td><td>${baht(b.other)}</td></tr>`:''}
     <tr class="tot"><td>รวม</td><td>${baht(b.total)} ฿</td></tr>
-  </table>${(()=>{const rw=usageRows(id,k),f=rw.length?usageFlag(rw,rw.length-1):{};return (f.w?`<div class="hint sm">💧 น้ำเดือนนี้สูงกว่าปกติ (เฉลี่ย ${f.aw} หน่วย) อาจมีจุดรั่วซึม</div>`:'')+(f.e?`<div class="hint sm">⚡ ไฟเดือนนี้สูงกว่าปกติ (เฉลี่ย ${f.ae} หน่วย)</div>`:'')})()}<button class="btn block" style="margin:6px 0" onclick="openUsage('${id}')">📊 ดูประวัติน้ำ-ไฟย้อนหลังของห้องนี้</button>${qr}
+  </table>${(()=>{const rw=usageRows(id,k),f=rw.length?usageFlag(rw,rw.length-1):{};return (f.w?`<div class="hint sm">💧 น้ำเดือนนี้สูงกว่าปกติ (เฉลี่ย ${f.aw} หน่วย) อาจมีจุดรั่วซึม</div>`:'')+(f.e?`<div class="hint sm">⚡ ไฟเดือนนี้สูงกว่าปกติ (เฉลี่ย ${f.ae} หน่วย)</div>`:'')})()}${b.remark?`<div class="hint sm">📝 หมายเหตุ: ${esc(b.remark).replace(/\n/g,' · ')}</div>`:''}<button class="btn block" style="margin:6px 0" onclick="openUsage('${id}')">📊 ดูประวัติน้ำ-ไฟย้อนหลังของห้องนี้</button>${qr}
   <button class="btn pri block big" onclick="billImage('${k}','${id}')">🖼️ รูปบิล + QR ส่ง LINE ผู้เช่า</button>
+  <button class="btn block" style="margin-top:8px" onclick="tableBillImage('${k}','${id}')">🧾 ใบแจ้งแบบตาราง (พิมพ์/ส่งรูป)</button>
   <div class="act">
     <a class="btn line" href="${lineUrl(billText(k,id,!b.paid&&k<monthKey(new Date())))}" target="_blank" rel="noopener">💬 ส่งข้อความ</a>
     <button class="btn" onclick="copyText(billText('${k}','${id}'))">📋 คัดลอกบิล</button>
@@ -568,8 +570,15 @@ function openBill(k,id){ensureInv(k,id);
   ${lateBox(k,id)}
   <div class="sec">ค่าใช้จ่ายเพิ่มเติม</div>
   <div class="grid2"><label>จำนวน (บาท)<input id="oAmt" type="number" inputmode="decimal" value="${b.other||''}"></label><label>รายละเอียด<input id="oNote" value="${esc(b.otherNote)}" placeholder="เช่น ค่าปรับ ค่าซ่อม"></label></div>
-  <button class="btn block" onclick="updOther('${k}','${id}')">อัปเดตยอดบิล</button>`);
+  <button class="btn block" onclick="updOther('${k}','${id}')">อัปเดตยอดบิล</button>
+  <div class="sec">หมายเหตุถึงผู้เช่า <span class="sm mut">(แสดงท้ายใบแจ้ง)</span></div>
+  <div class="pills">${REMARKS.map(t=>`<button class="pill" onclick="addRemark(this.textContent)">${t}</button>`).join('')}</div>
+  <label style="margin-top:8px"><textarea id="rmk" rows="3" placeholder="เช่น กรุณางดส่งเสียงดังหลัง 22.00 น.">${esc(b.remark||'')}</textarea></label>
+  <button class="btn block" onclick="saveRemark('${k}','${id}')">บันทึกหมายเหตุ</button>`);
 }
+const REMARKS=['กรุณางดส่งเสียงดังหลัง 22.00 น.','กรุณางดสูบบุหรี่ในห้องและบริเวณหอ','กรุณาปิดไฟ-น้ำเมื่อไม่ใช้','กรุณาทิ้งขยะให้เป็นที่','กรุณาจอดรถให้เป็นระเบียบ','แจ้งซ่อมได้ทาง LINE'];
+function addRemark(t){const el=$('rmk');el.value=(el.value.trim()?el.value.trim()+'\n':'')+t}
+function saveRemark(k,id){const b=S.bills[k][id];b.remark=$('rmk').value.trim();save();toast('บันทึกหมายเหตุแล้ว');openBill(k,id)}
 function updOther(k,id){const b=S.bills[k][id];b.other=r2($('oAmt').value);b.otherNote=$('oNote').value.trim();
   b.total=r2(b.rent+b.wAmt+b.eAmt+b.fee+b.other);syncPaid(b);save();toast('อัปเดตแล้ว');openBill(k,id);render()}
 function pickM(el){el.parentNode.querySelectorAll('.pill').forEach(p=>p.classList.toggle('on',p===el))}
@@ -1113,7 +1122,7 @@ function makeBillCanvas(k,id){ensureInv(k,id);
   const rows=[['ค่าห้อง',b.rent],[`ค่าน้ำ  ${b.wPrev} → ${b.wCur} (${b.wUnits} หน่วย${rateTxt(b,'w')})`,b.wAmt],[`ค่าไฟ  ${b.ePrev} → ${b.eCur} (${b.eUnits} หน่วย${rateTxt(b,'e')})`,b.eAmt]];
   if(b.fee)rows.push([b.feeLabel,b.fee]);if(b.other)rows.push([b.otherNote||'ค่าอื่นๆ',b.other]);
   const showQR=!b.paid&&s.promptpay&&typeof qrcode!=='undefined';
-  const H=150+120+rows.length*56+80+(showQR?400:0)+(b.paid?110:110)+140;
+  const H=150+120+rows.length*56+80+(showQR?400:0)+(b.paid?110:110)+140+(b.remark?44:0);
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   x.fillStyle='#f5f3ee';x.fillRect(0,0,W,H);
   x.fillStyle='#2f5d50';x.fillRect(0,0,W,150);
@@ -1132,9 +1141,67 @@ function makeBillCanvas(k,id){ensureInv(k,id);
   if(!showQR&&!b.paid&&s.payChannels){x.textAlign='center';x.fillStyle='#1c2a2b';x.font=`500 22px ${F}`;x.fillText('ช่องทางชำระ: '+s.payChannels,W/2,y+10);if(s.bankInfo){x.font=`400 20px ${F}`;x.fillText('โอนเข้า: '+s.bankInfo,W/2,y+40)}x.textAlign='left';y+=s.bankInfo?70:40}
   if(b.paid){x.fillStyle='#e7f5ec';x.fillRect(56,y,W-112,70);x.fillStyle='#15803d';x.font=`700 28px ${F}`;x.textAlign='center';x.fillText('✓ ชำระแล้ว '+fmtDate(b.paidDate)+(methodsOf(b)?' ('+methodsOf(b)+')':''),W/2,y+46);x.textAlign='left'}
   else{x.fillStyle='#fff4dc';x.fillRect(56,y,W-112,70);x.fillStyle='#8a4b00';x.font=`700 26px ${F}`;x.textAlign='center';x.fillText('กรุณาชำระภายในวันที่ '+dueText(k),W/2,y+45);x.textAlign='left'}
-  y+=100;x.fillStyle='#5d6b6c';x.font=`400 18px ${F}`;x.textAlign='center';x.fillText((s.phone?'ติดต่อ '+s.phone+' · ':'')+(s.note||''),W/2,Math.min(y,H-40));x.textAlign='left';
+  y+=100;x.fillStyle='#5d6b6c';x.font=`400 18px ${F}`;x.textAlign='center';if(b.remark){x.fillStyle='#8a4b00';x.font=`600 20px ${F}`;x.fillText('หมายเหตุ: '+String(b.remark).replace(/\n/g,' · '),W/2,y-6,W-80);y+=40;x.fillStyle='#5d6b6c';x.font=`400 18px ${F}`}x.fillText((s.phone?'ติดต่อ '+s.phone+' · ':'')+(s.note||''),W/2,Math.min(y,H-40));x.textAlign='left';
   return c;
 }
+
+/* ใบแจ้งค่าใช้จ่าย/ใบเสร็จ แบบตาราง (คล้ายใบกระดาษ) */
+function makeTableBillCanvas(k,id){ensureInv(k,id);
+  const s=S.settings,b=S.bills[k][id],r=room(id)||{},W=1240,F="'IBM Plex Sans Thai Looped','IBM Plex Sans Thai',sans-serif";
+  const showQR=!b.paid&&s.promptpay&&typeof qrcode!=='undefined';
+  const rows=[['ค่าเช่าห้อง','','','','',b.rent],['ค่าไฟฟ้า',b.ePrev,b.eCur,b.eUnits,(b.eRate!=null?b.eRate:s.elecRate),b.eAmt],['ค่าน้ำ',b.wPrev,b.wCur,b.wUnits,(b.wRate!=null?b.wRate:s.waterRate),b.wAmt]];
+  if(b.fee)rows.push([b.feeLabel||'ค่าบริการ','','','','',b.fee]);if(b.other)rows.push([b.otherNote||'ค่าอื่นๆ','','','','',b.other]);
+  while(rows.length<6)rows.push(['','','','','','']);
+  const RH=58,TOP=300,rm=String(b.remark||'').split('\n').map(t=>t.trim()).filter(Boolean).slice(0,4),H=TOP+RH*(rows.length+2)+390+(rm.length?70+rm.length*34:0);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const T=(t,px,py,o={})=>{x.font=`${o.w||400} ${o.s||24}px ${F}`;x.fillStyle=o.c||'#1c2a2b';x.textAlign=o.a||'left';o.m?x.fillText(String(t),px,py,o.m):x.fillText(String(t),px,py);x.textAlign='left'};
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  x.fillStyle='#2f5d50';x.fillRect(0,0,W,12);
+  T(b.paid?'ใบเสร็จรับเงิน':'ใบแจ้งค่าใช้จ่าย / ใบเสร็จรับเงิน',60,78,{w:700,s:44});
+  T('เลขที่ '+(b.inv||'-'),W-60,70,{w:600,s:26,a:'right'});
+  T(s.name||'หอพัก',60,124,{w:700,s:28,c:'#2f5d50'});
+  const info=[s.address,[s.phone?'โทร '+s.phone:'',s.lineId?'LINE: '+s.lineId:''].filter(Boolean).join('  ·  ')].filter(Boolean);
+  info.forEach((t,i)=>T(t,60,160+i*32,{s:21,c:'#5d6b6c'}));
+  // room strip
+  const sy=226;x.fillStyle='#eef4f1';x.fillRect(60,sy,W-120,52);
+  T('ห้อง '+b.no,80,sy+36,{w:700,s:28});T('ผู้เช่า: '+(b.tenant||'-'),250,sy+35,{s:23});
+  T('ประจำเดือน '+monthLabel(k),620,sy+35,{s:23});
+  T(b.readDate?'จดมิเตอร์ '+fmtDate(b.readDate):'',W-80,sy+35,{s:21,c:'#5d6b6c',a:'right'});
+  // table
+  const cols=[60,140,420,570,720,870,1020,1180],heads=['ลำดับ','รายการ','จดก่อน','จดหลัง','จำนวนหน่วย','ราคา/หน่วย','จำนวนเงิน'];
+  const ty=TOP;x.fillStyle='#2f5d50';x.fillRect(cols[0],ty,cols[7]-cols[0],RH);
+  heads.forEach((h,i)=>T(h,(cols[i]+cols[i+1])/2,ty+38,{w:600,s:22,c:'#fff',a:'center'}));
+  rows.forEach((rw,j)=>{const y=ty+RH*(j+1);if(j%2)x.fillStyle='#f7f8f6',x.fillRect(cols[0],y,cols[7]-cols[0],RH);
+    if(rw[0])T(j+1,(cols[0]+cols[1])/2,y+38,{s:23,a:'center'});
+    T(rw[0],cols[1]+14,y+38,{s:23});
+    [1,2,3,4].forEach(i=>{if(rw[i]!=='')T(i===4?rw[i]:rw[i],(cols[i+1]+cols[i+2])/2,y+38,{s:23,a:'center'})});
+    if(rw[5]!=='')T(baht(rw[5]),cols[7]-16,y+38,{s:24,a:'right'})});
+  const yt=ty+RH*(rows.length+1);
+  x.fillStyle='#fff4dc';x.fillRect(cols[0],yt,cols[7]-cols[0],RH+6);
+  T('รวมจำนวนเงิน',cols[1]+14,yt+40,{w:700,s:26});T('('+bahtText(b.total)+')',cols[2]+10,yt+40,{s:21,c:'#5d6b6c'});
+  T(baht(b.total)+' บาท',cols[7]-16,yt+42,{w:700,s:32,a:'right'});
+  x.strokeStyle='#9aa8a3';x.lineWidth=1.5;x.strokeRect(cols[0],ty,cols[7]-cols[0],RH*(rows.length+1)+6+RH);
+  cols.slice(1,7).forEach(cx=>{x.beginPath();x.moveTo(cx,ty);x.lineTo(cx,yt);x.stroke()});
+  for(let j=1;j<=rows.length+1;j++){x.beginPath();x.moveTo(cols[0],ty+RH*j);x.lineTo(cols[7],ty+RH*j);x.stroke()}
+  // payment + signatures
+  let py=yt+RH+50;
+  if(showQR){drawQR(x,ppPayload(s.promptpay,remain(b)),60,py-10,210);T('สแกนจ่ายพร้อมเพย์',290,py+30,{w:600,s:24});T(baht(remain(b))+' บาท',290,py+68,{w:700,s:30,c:'#2f5d50'});T('พร้อมเพย์ '+s.promptpay,290,py+104,{s:20,c:'#5d6b6c'})}
+  const bank=b.paid?'':(s.bankInfo||'');if(bank){const bx=showQR?290:60;String(bank).split(/\n|,\s*/).slice(0,3).forEach((t,i)=>T((i?'':'โอนเข้า: ')+t,bx,py+(showQR?140:30)+i*30,{s:20,m:W-560-bx-30}))}
+  if(b.paid){x.save();x.translate(250,py+80);x.rotate(-0.12);x.strokeStyle='#15803d';x.lineWidth=5;x.strokeRect(-170,-55,340,100);
+    T('ชำระแล้ว',0,4,{w:700,s:44,c:'#15803d',a:'center'});T(fmtDate(b.paidDate)+(methodsOf(b)?' · '+methodsOf(b):''),0,36,{s:20,c:'#15803d',a:'center'});x.restore()}
+  else T('กรุณาชำระภายในวันที่ '+dueText(k),showQR||bank?W-60:60,py+(showQR||bank?0:30),{w:600,s:22,c:'#8a4b00',a:showQR||bank?'right':'left'});
+  py+=b.paid?40:70;const sx=W-560;[['ผู้จ่ายเงิน',0],['ผู้รับเงิน',280]].forEach(([l,dx])=>{x.setLineDash([5,5]);x.strokeStyle='#9aa8a3';x.beginPath();x.moveTo(sx+dx+20,py+150);x.lineTo(sx+dx+250,py+150);x.stroke();x.setLineDash([]);
+    T('ลงชื่อ',sx+dx+20,py+140,{s:20,c:'#5d6b6c'});T(l,sx+dx+135,py+182,{s:21,a:'center'});T('วันที่ ......../......../........',sx+dx+135,py+214,{s:18,c:'#5d6b6c',a:'center'})});
+  if(rm.length){let ry=py+278;x.fillStyle='#fff8ec';x.fillRect(60,ry-34,W-120,30+rm.length*34);x.fillStyle='#e8a33d';x.fillRect(60,ry-34,6,30+rm.length*34);
+    T('หมายเหตุ',84,ry-4,{w:700,s:22,c:'#8a4b00'});rm.forEach((t,i)=>T((i+1)+'. '+t,200,ry-4+i*34,{s:22,m:W-300}))}
+  T((s.note||'')+'  ·  ออกโดย JOE หอพัก',W/2,H-24,{s:18,c:'#8a9592',a:'center'});
+  return c;
+}
+async function tableBillImage(k,id){try{await document.fonts.ready}catch(e){}
+  const b=S.bills[k][id],c=makeTableBillCanvas(k,id),name=`ใบแจ้ง-ห้อง${b.no}-${k}.png`;
+  try{const blob=await new Promise(r=>c.toBlob(r,'image/png'));const f=new File([blob],name,{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
+  viewImg(c.toDataURL('image/png'))}
 async function billImage(k,id){
   try{await document.fonts.ready}catch(e){}
   const b=S.bills[k][id],c=makeBillCanvas(k,id),url=c.toDataURL('image/png'),name=`บิล-ห้อง${b.no}-${k}.png`;

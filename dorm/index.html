@@ -388,14 +388,16 @@ const occRooms=()=>sortedRooms().filter(r=>r.tenant);
 
 function getPrev(id,k){
   let kk=prevKey(k);
-  for(let i=0;i<36;i++){const x=S.readings[kk]&&S.readings[kk][id];if(x&&x.w!=null&&x.e!=null)return{w:+x.w,e:+x.e};kk=prevKey(kk)}
-  const r=room(id);return{w:+r.wStart||0,e:+r.eStart||0};
+  const r=room(id),mi=r&&r.moveIn||'';
+  for(let i=0;i<36;i++){const x=S.readings[kk]&&S.readings[kk][id];if(x&&x.w!=null&&x.e!=null){const d=x.d||((S.bills[kk]||{})[id]||{}).readDate||'';if(mi&&(d?d<mi:kk<mi.slice(0,7)))break;return{w:+x.w,e:+x.e}}kk=prevKey(kk)}
+  return{w:+r.wStart||0,e:+r.eStart||0};
 }
 function calcBill(r,p,c,old={}){
   const s=S.settings;
   const wU=r2(Math.max(0,c.w-p.w)),eU=r2(Math.max(0,c.e-p.e));
-  const wAmt=r2(Math.max(wU*(+s.waterRate||0),+s.waterMin||0)),eAmt=r2(Math.max(eU*(+s.elecRate||0),+s.elecMin||0));
-  const rent=+r.rent||0,fee=+r.fee||0,other=+old.other||0,wRate=+s.waterRate||0,eRate=+s.elecRate||0;
+  const wRate=r.wRate!==''&&r.wRate!=null?+r.wRate:(+s.waterRate||0),eRate=r.eRate!==''&&r.eRate!=null?+r.eRate:(+s.elecRate||0);
+  const wAmt=r2(Math.max(wU*wRate,+s.waterMin||0)),eAmt=r2(Math.max(eU*eRate,+s.elecMin||0));
+  const rent=+r.rent||0,fee=+r.fee||0,other=+old.other||0;
   return{no:r.no,tenant:r.tenant,rent,wPrev:p.w,wCur:c.w,wUnits:wU,wAmt,wRate,ePrev:p.e,eCur:c.e,eUnits:eU,eAmt,eRate,feeLabel:r.feeLabel||'ค่าบริการ',fee,other,otherNote:old.otherNote||'',
     total:r2(rent+wAmt+eAmt+fee+other),paid:!!old.paid,paidDate:old.paidDate||'',payments:old.payments||null,warn:c.w<p.w||c.e<p.e};
 }
@@ -444,6 +446,9 @@ function renderHome(){
   let h='';
   if(S.demo)h+=`<div class="banner">👋 นี่คือ<b>ข้อมูลตัวอย่าง</b> ลองกดเล่นได้เลย เมื่อพร้อมใช้จริง ไปที่ <b>ตั้งค่า → ล้างข้อมูลทั้งหมด</b> แล้วเพิ่มห้องของคุณ</div>`;
   if(!storageOK)h+=`<div class="hint sm">⚠️ เบราว์เซอร์นี้บันทึกข้อมูลไม่ได้ ข้อมูลจะหายเมื่อปิดหน้า</div>`;
+  if(S.settings.cycle==='movein'){const kn=today().slice(0,7),dn=+today().slice(8,10),last=new Date(+kn.slice(0,4),+kn.slice(5,7),0).getDate();
+    const due=occRooms().filter(r=>r.moveIn&&r.moveIn.slice(0,7)<kn&&!(S.readings[kn]&&S.readings[kn][r.id])).map(r=>({r,d:Math.min(+r.moveIn.slice(8,10),last)})).filter(x=>x.d-dn<=3).sort((a,b)=>a.d-b.d);
+    if(due.length)h+=`<div class="card"><div class="h">📅 ถึงรอบจดมิเตอร์/เก็บเงิน</div>${due.map(x=>`<div class="sm" style="padding:4px 0">ห้อง <b>${esc(x.r.no)}</b> ${esc(x.r.tenant||'')} · ครบรอบวันที่ ${x.d} ${x.d<dn?`<span style="color:#d9480f">(เลยมา ${dn-x.d} วัน)</span>`:x.d===dn?'<b>(วันนี้)</b>':`(อีก ${x.d-dn} วัน)`}</div>`).join('')}<button class="btn pri block" style="margin-top:8px" onclick="cur='${kn}';go('meter')">จดมิเตอร์เดือนนี้</button></div>`}
   const lb=S.settings.lastBackup,bdays=lb?Math.floor((new Date(today())-new Date(lb))/864e5):999;
   if(!S.demo&&S.rooms.length&&bdays>=30)h+=`<div class="hint sm">🛟 ${lb?'สำรองข้อมูลครั้งล่าสุด '+bdays+' วันก่อน':'ยังไม่เคยสำรองข้อมูล'} — ข้อมูลอยู่ในเครื่องนี้เท่านั้น <button class="btn sm" onclick="go('settings')">สำรองเลย</button></div>`;
   h+=`<div class="stats">
@@ -464,7 +469,7 @@ function renderHome(){
     <button class="btn pri block" onclick="openPoster()">📢 สร้างป้ายประกาศห้องว่าง</button></div>
   <div class="card"><div class="mhead"><div class="h">ค้างชำระทั้งหมด</div><b class="bad">${baht(unSum)} ฿</b></div>`;
   if(!un.length)h+=`<div class="empty">🎉 ไม่มียอดค้างชำระ</div>`;
-  else un.forEach(x=>{const dl=daysLate(x.k);h+=`<div class="item" onclick="openBill('${x.k}','${x.id}')"><div class="rno">${esc(x.b.no)}</div><div class="grow"><div>${esc(x.b.tenant)}</div><div class="sm ${dl>0?'bad':'mut'}">${monthLabel(x.k)} · ${dl>0?'เลยกำหนด '+dl+' วัน':dl===0?'ครบกำหนดวันนี้':'ครบกำหนดอีก '+(-dl)+' วัน'}</div></div><div class="right"><b>${baht(remain(x.b))}</b><br>${statusChip(x.b)}</div></div>`});
+  else un.forEach(x=>{const dl=daysLate(x.k,x.id);h+=`<div class="item" onclick="openBill('${x.k}','${x.id}')"><div class="rno">${esc(x.b.no)}</div><div class="grow"><div>${esc(x.b.tenant)}</div><div class="sm ${dl>0?'bad':'mut'}">${monthLabel(x.k)} · ${dl>0?'เลยกำหนด '+dl+' วัน':dl===0?'ครบกำหนดวันนี้':'ครบกำหนดอีก '+(-dl)+' วัน'}</div></div><div class="right"><b>${baht(remain(x.b))}</b><br>${statusChip(x.b)}</div></div>`});
   h+=`</div>${parcelCard()}</div>`;
   V(h);showInstall();
 }
@@ -505,8 +510,7 @@ function mPrev(id){
 function saveMeter(){
   const k=cur;let n=0;S.readings[k]=S.readings[k]||{};S.bills[k]=S.bills[k]||{};
   occRooms().forEach(r=>{const w=$('w_'+r.id).value,e=$('e_'+r.id).value;if(w===''||e==='')return;
-    S.readings[k][r.id]={w:+w,e:+e};
-    const ob=S.bills[k][r.id]||{};S.bills[k][r.id]=calcBill(r,getPrev(r.id,k),{w:+w,e:+e},ob);S.bills[k][r.id].inv=ob.inv||nextInv(k);S.bills[k][r.id].readDate=(ob.wCur===+w&&ob.eCur===+e&&ob.readDate)||today();n++;});
+    const ob=S.bills[k][r.id]||{},od=S.readings[k][r.id];S.readings[k][r.id]={w:+w,e:+e,d:(od&&od.w===+w&&od.e===+e&&od.d)||ob.readDate||today()};S.bills[k][r.id]=calcBill(r,getPrev(r.id,k),{w:+w,e:+e},ob);S.bills[k][r.id].inv=ob.inv||nextInv(k);S.bills[k][r.id].readDate=(ob.wCur===+w&&ob.eCur===+e&&ob.readDate)||today();n++;});
   if(!n){toast('ยังไม่ได้กรอกเลขมิเตอร์');return}
   save();toast('ออกบิลแล้ว '+n+' ห้อง');go('bills');
 }
@@ -533,7 +537,7 @@ function billText(k,id,remind){
   if(b.remark)t+=`📝 หมายเหตุ: ${b.remark}\n`;
   if(b.paid)t+=`✅ ได้รับชำระแล้ว ${fmtDate(b.paidDate)}${methodsOf(b)?' ('+methodsOf(b)+')':''} ขอบคุณครับ\n`;
   else{if(paidSum(b))t+=`ชำระแล้ว ${baht(paidSum(b))} บาท · คงเหลือ ${baht(remain(b))} บาท\n`;
-    t+=`📅 กรุณาชำระภายในวันที่ ${dueText(k)}\n`;if(s.payChannels)t+=`ช่องทางชำระ: ${s.payChannels}\n`;if(s.bankInfo)t+=`โอนเข้า: ${s.bankInfo}\n`;if(s.promptpay)t+=`พร้อมเพย์: ${s.promptpay}\n`;
+    t+=`📅 กรุณาชำระภายในวันที่ ${dueText(k,id)}\n`;if(s.payChannels)t+=`ช่องทางชำระ: ${s.payChannels}\n`;if(s.bankInfo)t+=`โอนเข้า: ${s.bankInfo}\n`;if(s.promptpay)t+=`พร้อมเพย์: ${s.promptpay}\n`;
     const pl=payLink(k,id);if(pl)t+=`📲 กดเพื่อเปิด QR จ่ายเงิน:\n${pl}\n`}
   if(s.note&&!b.paid)t+=s.note;
   return t.trim();
@@ -629,7 +633,9 @@ function editRoom(id){
   <div class="sec">รูปสภาพห้องวันเข้าอยู่ <span class="sm mut">(สูงสุด 4 รูป · ไว้เทียบตอนย้ายออก)</span></div>
   <div class="thumbs" id="condBox">${(r.photos||[]).map((u,i)=>`<img src="${u}" onclick="viewImg(this.src)">`).join('')}</div>
   ${id?`<div class="btn3"><label class="btn ph-btn" style="margin:0;color:var(--ink)">📷 เพิ่มรูป<input type="file" accept="image/*" multiple onchange="condPhoto(this,'${id}')"></label>${(r.photos||[]).length?`<button class="btn bad" onclick="clearCond('${id}')">ลบรูปทั้งหมด</button>`:''}</div>`:'<div class="sm mut">บันทึกห้องก่อน แล้วเปิดแก้ไขเพื่อเพิ่มรูป</div>'}
-  <div class="sec">มิเตอร์เริ่มต้น <span class="sm mut">(ใช้ครั้งแรกเท่านั้น)</span></div>
+  <div class="sec">ราคาต่อหน่วยของห้องนี้ <span class="sm mut">(เว้นว่าง = ใช้ราคากลางในตั้งค่า น้ำ ${S.settings.waterRate} / ไฟ ${S.settings.elecRate} ฿)</span></div>
+  <div class="grid2"><label>💧 น้ำ ฿/หน่วย<input id="f_wRate" type="number" inputmode="decimal" step="0.01" value="${esc(r.wRate??'')}" placeholder="${S.settings.waterRate}"></label><label>⚡ ไฟ ฿/หน่วย<input id="f_eRate" type="number" inputmode="decimal" step="0.01" value="${esc(r.eRate??'')}" placeholder="${S.settings.elecRate}"></label></div>
+  <div class="sec">มิเตอร์ ณ วันเข้าพัก <span class="sm mut">(จดตอนผู้เช่าย้ายเข้า ใช้คิดบิลแรก)</span></div>
   <div class="grid2"><label>💧 น้ำ<input id="f_wStart" type="number" inputmode="decimal" value="${esc(r.wStart)}"></label><label>⚡ ไฟ<input id="f_eStart" type="number" inputmode="decimal" value="${esc(r.eStart)}"></label></div>
   <div class="sec">ค่าบริการรายเดือนคงที่</div>
   <div class="grid2"><label>ชื่อรายการ<input id="f_feeLabel" value="${esc(r.feeLabel)}"></label><label>บาท/เดือน<input id="f_fee" type="number" inputmode="decimal" value="${esc(r.fee)}"></label></div>
@@ -643,7 +649,7 @@ function saveRoom(id){
   const v=f=>$('f_'+f).value.trim();
   if(!v('no')||v('rent')===''){toast('กรอกเลขห้องและค่าห้อง');return}
   if(S.rooms.some(r=>r.no===v('no')&&r.id!==id)){toast('มีเลขห้องนี้แล้ว');return}
-  const d={no:v('no'),rent:+v('rent'),tenant:v('tenant'),phone:v('phone'),deposit:+v('deposit')||0,advance:+v('advance')||0,idCard:v('idCard'),tAddress:v('tAddress'),termMonths:+v('termMonths')||12,moveIn:v('moveIn'),wStart:+v('wStart')||0,eStart:+v('eStart')||0,feeLabel:v('feeLabel')||'ค่าบริการ',fee:+v('fee')||0,note:v('note'),flag:$('f_flag').value,pdpa:$('f_pdpa').checked};
+  const d={no:v('no'),rent:+v('rent'),tenant:v('tenant'),phone:v('phone'),deposit:+v('deposit')||0,advance:+v('advance')||0,idCard:v('idCard'),tAddress:v('tAddress'),termMonths:+v('termMonths')||12,moveIn:v('moveIn'),wStart:+v('wStart')||0,eStart:+v('eStart')||0,wRate:v('wRate'),eRate:v('eRate'),feeLabel:v('feeLabel')||'ค่าบริการ',fee:+v('fee')||0,note:v('note'),flag:$('f_flag').value,pdpa:$('f_pdpa').checked};
   if(d.tenant&&d.idCard&&!d.pdpa){toast('กรุณาให้ผู้เช่ายินยอมเรื่องข้อมูลส่วนตัวก่อน');return}
   if(id)Object.assign(room(id),d);else S.rooms.push({id:uid(),...d});
   save();closeM();toast(d.deposit+d.advance>d.rent*3?'บันทึกแล้ว · แนะนำให้ประกัน+ล่วงหน้าไม่เกิน 3 เดือน':'บันทึกแล้ว');render();
@@ -674,7 +680,8 @@ function renderSettings(){
     <div class="grid2"><label>ค่าน้ำ ฿/หน่วย<input id="s_waterRate" type="number" inputmode="decimal" value="${s.waterRate}"></label><label>ค่าน้ำขั้นต่ำ ฿<input id="s_waterMin" type="number" inputmode="decimal" value="${s.waterMin}"></label>
     <label>ค่าไฟ ฿/หน่วย<input id="s_elecRate" type="number" inputmode="decimal" value="${s.elecRate}"></label><label>ค่าไฟขั้นต่ำ ฿<input id="s_elecMin" type="number" inputmode="decimal" value="${s.elecMin}"></label></div>
     <div class="hint sm">💡 แนะนำ: ตั้งค่าน้ำ-ไฟไม่เกินอัตราที่การไฟฟ้า/การประปาเรียกเก็บ (อ้างอิงประกาศ สคบ. 2568) — ดูเทียบได้ที่แท็บ <b>บัญชี</b></div>
-    <label>ครบกำหนดชำระวันที่<input id="s_dueDay" type="number" min="1" max="31" value="${s.dueDay}"></label>
+    <label>รอบเก็บเงิน<select id="s_cycle"><option value="month"${s.cycle!=='movein'?' selected':''}>ทุกห้องพร้อมกัน (สิ้นเดือน)</option><option value="movein"${s.cycle==='movein'?' selected':''}>ตามวันเข้าพักของแต่ละห้อง</option></select></label>
+    <label>ครบกำหนดชำระวันที่ <span class="sm mut">(แบบทุกห้องพร้อมกัน)</span><input id="s_dueDay" type="number" min="1" max="31" value="${s.dueDay}"></label>
     <label>ข้อความท้ายบิล<input id="s_note" value="${esc(s.note)}"></label>
     <div class="grid2"><label>ค่าปรับจ่ายช้า (ครั้งเดียว ฿)<input id="s_lateFlat" type="number" inputmode="decimal" value="${s.lateFlat||0}"></label><label>ค่าปรับต่อวัน ฿<input id="s_latePerDay" type="number" inputmode="decimal" value="${s.latePerDay||0}"></label></div>
     <div class="sm mut">ระบบจะแนะนำค่าปรับในบิลที่เลยกำหนด ให้คุณกดเพิ่มเองทุกครั้ง</div>
@@ -696,7 +703,7 @@ function renderSettings(){
 }
 function saveSettings(){
   const v=f=>$('s_'+f).value.trim(),s=S.settings;
-  Object.assign(s,{name:v('name')||'หอพัก',ownerName:v('ownerName'),address:v('address'),lineId:v('lineId'),mapUrl:v('mapUrl'),amenities:v('amenities'),appUrl:v('appUrl'),payChannels:v('payChannels'),bankInfo:v('bankInfo'),phone:v('phone'),promptpay:v('promptpay'),taxId:v('taxId'),married:$('s_married').checked,waterRate:+v('waterRate')||0,waterMin:+v('waterMin')||0,elecRate:+v('elecRate')||0,elecMin:+v('elecMin')||0,dueDay:+v('dueDay')||5,note:v('note'),lateFlat:+v('lateFlat')||0,latePerDay:+v('latePerDay')||0});
+  Object.assign(s,{name:v('name')||'หอพัก',ownerName:v('ownerName'),address:v('address'),lineId:v('lineId'),mapUrl:v('mapUrl'),amenities:v('amenities'),appUrl:v('appUrl'),payChannels:v('payChannels'),bankInfo:v('bankInfo'),phone:v('phone'),promptpay:v('promptpay'),taxId:v('taxId'),married:$('s_married').checked,waterRate:+v('waterRate')||0,waterMin:+v('waterMin')||0,elecRate:+v('elecRate')||0,elecMin:+v('elecMin')||0,dueDay:+v('dueDay')||5,cycle:v('cycle')||'month',note:v('note'),lateFlat:+v('lateFlat')||0,latePerDay:+v('latePerDay')||0});
   save();toast('บันทึกแล้ว');render();
 }
 function doRestore(){try{const d=JSON.parse($('restore').value);if(!d.settings||!d.rooms)throw 0;S=d;fixS();save();toast('กู้คืนสำเร็จ');go('home')}catch(e){toast('ข้อมูลไม่ถูกต้อง')}}
@@ -841,12 +848,13 @@ function openPoster(){const s=S.settings,v=sortedRooms().filter(r=>!r.tenant),c=
 
 
 /* ================= v2: ผังห้อง ค่าปรับ รูป พัสดุ บัญชี งานซ่อม สำรองข้อมูล ================= */
-function dueDate(k){const[y,m]=nextKey(k).split('-').map(Number);const last=new Date(y,m,0).getDate();return new Date(y,m-1,Math.min(+S.settings.dueDay||5,last))}
-function daysLate(k){const t=new Date(today()+'T00:00:00');return Math.round((t-dueDate(k))/864e5)}
+function cycDay(id){const r=id&&room(id);return S.settings.cycle==='movein'&&r&&r.moveIn?+r.moveIn.slice(8,10):0}
+function dueDate(k,id){const cd=cycDay(id);const[y,m]=(cd?k:nextKey(k)).split('-').map(Number);const last=new Date(y,m,0).getDate();return new Date(y,m-1,Math.min(cd||+S.settings.dueDay||5,last))}
+function daysLate(k,id){const t=new Date(today()+'T00:00:00');return Math.round((t-dueDate(k,id))/864e5)}
 function roomState(r,k){
   if(r.flag==='fix')return['fix','ซ่อม'];if(!r.tenant)return r.flag==='resv'?['resv','จองแล้ว']:['empty','ว่าง'];
   const b=(S.bills[k]||{})[r.id];const old=unpaidAll().some(x=>x.id===r.id&&x.k<k);
-  if(old||(b&&!b.paid&&daysLate(k)>0))return['due','ค้าง'];
+  if(old||(b&&!b.paid&&daysLate(k,r.id)>0))return['due','ค้าง'];
   if(b&&b.paid)return['paid','จ่ายแล้ว'];return['wait',b?'รอจ่าย':'ยังไม่ออกบิล'];
 }
 function roomMap(k){const rs=sortedRooms();if(!rs.length)return'';
@@ -855,11 +863,11 @@ function roomMap(k){const rs=sortedRooms();if(!rs.length)return'';
   <div class="rmap">${rs.map(r=>{const[c,t]=roomState(r,k);const fx=fixN.some(x=>x.roomId===r.id);return `<div class="tile ${c}" onclick="tileClick('${r.id}')"><b>${esc(r.no)}${fx?' 🔧':''}</b>${t}</div>`}).join('')}</div>
   <div class="legend"><span><i style="background:var(--ok2)"></i>จ่ายแล้ว</span><span><i style="background:#fff"></i>รอจ่าย</span><span><i style="background:var(--bad2)"></i>ค้าง/เลยกำหนด</span><span><i style="background:#f1eee8"></i>ว่าง</span><span><i style="background:#eaf0f6"></i>จอง</span><span><i style="background:var(--warn2)"></i>ซ่อม</span></div></div>`}
 function tileClick(id){const b=(S.bills[cur]||{})[id];if(b)openBill(cur,id);else editRoom(id)}
-function lateFee(k){const s=S.settings,d=daysLate(k);if(d<=0)return 0;return r2((+s.lateFlat||0)+(+s.latePerDay||0)*d)}
-function lateBox(k,id){const b=S.bills[k][id];if(b.paid)return'';const d=daysLate(k);if(d<=0)return'';
-  const f=lateFee(k),has=/ค่าปรับ/.test(b.otherNote||'');
+function lateFee(k,id){const s=S.settings,d=daysLate(k,id);if(d<=0)return 0;return r2((+s.lateFlat||0)+(+s.latePerDay||0)*d)}
+function lateBox(k,id){const b=S.bills[k][id];if(b.paid)return'';const d=daysLate(k,id);if(d<=0)return'';
+  const f=lateFee(k,id),has=/ค่าปรับ/.test(b.otherNote||'');
   return `<div class="hint sm">⏰ เลยกำหนดชำระ ${d} วัน${f&&!has?` · ค่าปรับตามที่ตั้งไว้ ${baht(f)} บาท <button class="btn sm" onclick="addLate('${k}','${id}')">เพิ่มเข้าบิล</button>`:''}${!f?' · ตั้งค่าปรับได้ในหน้าตั้งค่า':''}</div>`}
-function addLate(k,id){const b=S.bills[k][id],f=lateFee(k),d=daysLate(k);b.other=r2((+b.other||0)+f);b.otherNote=((b.otherNote?b.otherNote+' + ':'')+'ค่าปรับจ่ายช้า '+d+' วัน');
+function addLate(k,id){const b=S.bills[k][id],f=lateFee(k,id),d=daysLate(k,id);b.other=r2((+b.other||0)+f);b.otherNote=((b.otherNote?b.otherNote+' + ':'')+'ค่าปรับจ่ายช้า '+d+' วัน');
   b.total=r2(b.rent+b.wAmt+b.eAmt+b.fee+b.other);syncPaid(b);save();toast('เพิ่มค่าปรับแล้ว');openBill(k,id);render()}
 function rateTxt(b,t){const r=t==='w'?(b.wRate!=null?b.wRate:+S.settings.waterRate||0):(b.eRate!=null?b.eRate:+S.settings.elecRate||0),u=t==='w'?b.wUnits:b.eUnits,a=t==='w'?b.wAmt:b.eAmt;return ' × '+r+' ฿'+(a>r2(u*r)+0.001?' (ขั้นต่ำ)':'')}
 function usageRows(id,uptoK){return Object.keys(S.bills).sort().filter(k=>(!uptoK||k<=uptoK)&&S.bills[k][id]).slice(-12).map(k=>({k,b:S.bills[k][id]}))}
@@ -1107,12 +1115,12 @@ document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='
   if(i>-1&&i<ins.length-1){e.preventDefault();ins[i+1].focus();ins[i+1].select&&ins[i+1].select()}});
 if(window.matchMedia('(min-width:900px)').matches)document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
 /* ---------- bill image + pay link ---------- */
-const dueText=k=>`${S.settings.dueDay} ${monthLabel(nextKey(k))}`;
+const dueText=(k,id)=>{const d=dueDate(k,id);return `${d.getDate()} ${monthLabel(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}`};
 function b64e(o){return btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function b64d(t){t=t.replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t),c=>c.charCodeAt(0))))}
 function payLink(k,id){const s=S.settings,b=S.bills[k][id];if(!s.appUrl||!s.promptpay||b.paid)return'';
   const base=s.appUrl.split('?')[0].split('#')[0];
-  return base+'?pay='+b64e({n:s.name,r:b.no,t:b.tenant,m:monthLabel(k),a:remain(b),p:s.promptpay,d:dueText(k),ph:s.phone||''})}
+  return base+'?pay='+b64e({n:s.name,r:b.no,t:b.tenant,m:monthLabel(k),a:remain(b),p:s.promptpay,d:dueText(k,id),ph:s.phone||''})}
 function qrModules(text){const q=qrcode(0,'M');q.addData(text);q.make();return q}
 function drawQR(ctx,text,x,y,size){const q=qrModules(text),n=q.getModuleCount(),cell=Math.floor(size/(n+4)),off=Math.floor((size-cell*n)/2);
   ctx.fillStyle='#fff';ctx.fillRect(x,y,size,size);ctx.fillStyle='#111';
@@ -1140,7 +1148,7 @@ function makeBillCanvas(k,id){ensureInv(k,id);
     x.fillText('สแกนจ่ายพร้อมเพย์ '+baht(remain(b))+' บาท',W/2,y);x.font=`400 20px ${F}`;x.fillStyle='#5d6b6c';x.fillText('พร้อมเพย์: '+s.promptpay+(s.payChannels?'  ·  หรือ '+s.payChannels:''),W/2,y+30);x.textAlign='left';y+=55}
   if(!showQR&&!b.paid&&s.payChannels){x.textAlign='center';x.fillStyle='#1c2a2b';x.font=`500 22px ${F}`;x.fillText('ช่องทางชำระ: '+s.payChannels,W/2,y+10);if(s.bankInfo){x.font=`400 20px ${F}`;x.fillText('โอนเข้า: '+s.bankInfo,W/2,y+40)}x.textAlign='left';y+=s.bankInfo?70:40}
   if(b.paid){x.fillStyle='#e7f5ec';x.fillRect(56,y,W-112,70);x.fillStyle='#15803d';x.font=`700 28px ${F}`;x.textAlign='center';x.fillText('✓ ชำระแล้ว '+fmtDate(b.paidDate)+(methodsOf(b)?' ('+methodsOf(b)+')':''),W/2,y+46);x.textAlign='left'}
-  else{x.fillStyle='#fff4dc';x.fillRect(56,y,W-112,70);x.fillStyle='#8a4b00';x.font=`700 26px ${F}`;x.textAlign='center';x.fillText('กรุณาชำระภายในวันที่ '+dueText(k),W/2,y+45);x.textAlign='left'}
+  else{x.fillStyle='#fff4dc';x.fillRect(56,y,W-112,70);x.fillStyle='#8a4b00';x.font=`700 26px ${F}`;x.textAlign='center';x.fillText('กรุณาชำระภายในวันที่ '+dueText(k,id),W/2,y+45);x.textAlign='left'}
   y+=100;x.fillStyle='#5d6b6c';x.font=`400 18px ${F}`;x.textAlign='center';if(b.remark){x.fillStyle='#8a4b00';x.font=`600 20px ${F}`;x.fillText('หมายเหตุ: '+String(b.remark).replace(/\n/g,' · '),W/2,y-6,W-80);y+=40;x.fillStyle='#5d6b6c';x.font=`400 18px ${F}`}x.fillText((s.phone?'ติดต่อ '+s.phone+' · ':'')+(s.note||''),W/2,Math.min(y,H-40));x.textAlign='left';
   return c;
 }
@@ -1189,7 +1197,7 @@ function makeTableBillCanvas(k,id){ensureInv(k,id);
   const bank=b.paid?'':(s.bankInfo||'');if(bank){const bx=showQR?290:60;String(bank).split(/\n|,\s*/).slice(0,3).forEach((t,i)=>T((i?'':'โอนเข้า: ')+t,bx,py+(showQR?140:30)+i*30,{s:20,m:W-560-bx-30}))}
   if(b.paid){x.save();x.translate(250,py+80);x.rotate(-0.12);x.strokeStyle='#15803d';x.lineWidth=5;x.strokeRect(-170,-55,340,100);
     T('ชำระแล้ว',0,4,{w:700,s:44,c:'#15803d',a:'center'});T(fmtDate(b.paidDate)+(methodsOf(b)?' · '+methodsOf(b):''),0,36,{s:20,c:'#15803d',a:'center'});x.restore()}
-  else T('กรุณาชำระภายในวันที่ '+dueText(k),showQR||bank?W-60:60,py+(showQR||bank?0:30),{w:600,s:22,c:'#8a4b00',a:showQR||bank?'right':'left'});
+  else T('กรุณาชำระภายในวันที่ '+dueText(k,id),showQR||bank?W-60:60,py+(showQR||bank?0:30),{w:600,s:22,c:'#8a4b00',a:showQR||bank?'right':'left'});
   py+=b.paid?40:70;const sx=W-560;[['ผู้จ่ายเงิน',0],['ผู้รับเงิน',280]].forEach(([l,dx])=>{x.setLineDash([5,5]);x.strokeStyle='#9aa8a3';x.beginPath();x.moveTo(sx+dx+20,py+150);x.lineTo(sx+dx+250,py+150);x.stroke();x.setLineDash([]);
     T('ลงชื่อ',sx+dx+20,py+140,{s:20,c:'#5d6b6c'});T(l,sx+dx+135,py+182,{s:21,a:'center'});T('วันที่ ......../......../........',sx+dx+135,py+214,{s:18,c:'#5d6b6c',a:'center'})});
   if(rm.length){let ry=py+278;x.fillStyle='#fff8ec';x.fillRect(60,ry-34,W-120,30+rm.length*34);x.fillStyle='#e8a33d';x.fillRect(60,ry-34,6,30+rm.length*34);

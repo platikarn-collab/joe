@@ -653,5 +653,25 @@ nav button{border:none;background:none;display:flex;flex-direction:column;align-
 </script>
 <script>if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }</script>
 <script data-goatcounter="https://joedorm.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<script>
+/* JOE: นับการใช้งาน (ไม่เก็บข้อมูลส่วนตัว) — ดูผลที่ joedorm.goatcounter.com แท็บ Events */
+(function(){
+var APP='garage';
+function send(name,title){try{var f=function(){window.goatcounter.count({path:APP+'-'+name,title:title,event:true})};
+  if(window.goatcounter&&window.goatcounter.count)f();else{var n=0,t=setInterval(function(){n++;if(window.goatcounter&&window.goatcounter.count){clearInterval(t);f()}else if(n>20)clearInterval(t)},500)}}catch(e){}}
+function once(name,title,perDay){try{var k='joe_ev_'+APP+'_'+name,v=perDay?new Date().toISOString().slice(0,10):'1';
+  if(localStorage.getItem(k)===v)return;localStorage.setItem(k,v)}catch(e){}send(name,title)}
+window.joeTrack=once;
+window.addEventListener('appinstalled',function(){once('install','ติดตั้งแอป')});
+try{if((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone)once('open-app','เปิดจากแอปที่ติดตั้ง (นับวันละครั้ง)',true)}catch(e){}
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a,button');if(!a)return;
+  var h=a.getAttribute('href')||'';
+  if(h.indexOf('line.me/R/ti/p/@920hqdqw')>=0)once('line-oa','กดแอด LINE JOE');
+  else if(h.indexOf('line.me/R/share')>=0)once('share','กดแชร์ชวนเพื่อน');
+  else once('try','เริ่มกดใช้งาน')},true);
+var wo=window.open;window.open=function(u){try{u=String(u||'');if(u.indexOf('line.me/R/ti/p/@920hqdqw')>=0)once('line-oa','กดแอด LINE JOE');else if(u.indexOf('line.me/R/share')>=0)once('share','กดแชร์ชวนเพื่อน')}catch(e){}return wo.apply(window,arguments)};
+
+})();
+</script>
 </body>
 </html>

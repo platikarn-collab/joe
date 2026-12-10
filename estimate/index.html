@@ -122,6 +122,44 @@ textarea.in{resize:vertical;min-height:62px;line-height:1.45}
 #paper .baht{text-align:center;font-weight:600}
 #paper .signs{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:18px 30px;margin-top:40px;font-size:15px}
 #paper .sign{text-align:center;min-width:270px;line-height:1.75}
+/* --- แบบนำเสนอ (สี) --- */
+.stylesw{display:flex;background:#e3e7dc;border-radius:12px;padding:4px;margin-bottom:10px}
+.stylesw button{flex:1;padding:9px 4px;border-radius:9px;font-weight:700;font-size:14px;color:var(--muted)}
+.stylesw button.on{background:#fff;color:var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+#paper.color{padding:0 0 40px;color:#1f2a17}
+#paper.color .band{background:#2f4a20;color:#fff;padding:30px 40px 24px;position:relative;overflow:hidden}
+#paper.color .band:after{content:'';position:absolute;left:0;right:0;bottom:0;height:6px;background:#c9a227}
+#paper.color .band .kicker{font-size:13px;letter-spacing:1.5px;color:#d9e8b8;font-weight:600;margin-bottom:6px}
+#paper.color .band h1{color:#fff;text-align:left;font-size:23px;margin:0;line-height:1.35}
+#paper.color .band .meta{margin-top:10px;font-size:14px;color:#e6eedb;display:flex;gap:18px;flex-wrap:wrap}
+#paper.color .body{padding:22px 40px 0}
+#paper.color .kpis{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:12px;margin-bottom:18px}
+#paper.color .kpi{border-radius:12px;padding:12px 16px;background:#f2f6ec;border:1px solid #dbe5cf}
+#paper.color .kpi small{display:block;font-size:13px;color:#5d6b52;font-weight:600}
+#paper.color .kpi b{font-size:24px;color:#2f4a20;line-height:1.3}
+#paper.color .kpi b span{font-size:14px;font-weight:600;color:#5d6b52;margin-left:4px}
+#paper.color .kpi.main{background:#2f4a20;border-color:#2f4a20}
+#paper.color .kpi.main small{color:#d9e8b8}
+#paper.color .kpi.main b,#paper.color .kpi.main b span{color:#fff}
+#paper.color .kpi.main .wd{font-size:12.5px;color:#f3df9a;margin-top:2px;line-height:1.35}
+#paper.color .share{margin-bottom:18px}
+#paper.color .share .st{font-size:14px;font-weight:700;margin-bottom:6px;color:#2f4a20}
+#paper.color .sbar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#eee}
+#paper.color .sbar i{display:block;height:100%}
+#paper.color .legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:13.5px}
+#paper.color .legend span{display:flex;align-items:center;gap:6px}
+#paper.color .legend em{width:11px;height:11px;border-radius:3px;display:inline-block}
+#paper.color table{font-size:15px}
+#paper.color th,#paper.color td{border:1px solid #d3dcc7}
+#paper.color thead th{background:#3d5a2a;color:#fff;border-color:#55743f}
+#paper.color tbody tr:nth-child(even) td{background:#f8faf4}
+#paper.color tr.grp td{background:#e4ecd8 !important;font-weight:700;color:#2f4a20}
+#paper.color tr.grp td.gname{text-align:left;padding-left:12px;border-left:5px solid var(--gc,#3d5a2a)}
+#paper.color tr.sub td{background:#eef3e6 !important;color:#2f4a20}
+#paper.color tr.total td{background:#f6e7b0 !important;color:#3b2f05;font-size:16.5px;border-color:#e2cc7f}
+#paper.color .baht{background:#fffaf0 !important;color:#6b5a1e;font-weight:600}
+#paper.color .signs{padding:0 40px}
+#paper.color .foot{margin:16px 40px 0;font-size:12px;color:#8a947f;text-align:right}
 
 /* sheet + dialogs */
 .scrim{position:fixed;inset:0;background:rgba(20,25,15,.45);z-index:50;display:none;align-items:flex-end;justify-content:center}
@@ -184,6 +222,7 @@ textarea.in{resize:vertical;min-height:62px;line-height:1.45}
     <input type="file" id="restoreFile" accept=".json,application/json" hidden>
   </div>
   <section id="preview">
+    <div class="stylesw" id="styleSw"><button data-style="color">🎨 แบบนำเสนอ (สี)</button><button data-style="formal">📄 แบบราชการ (ขาวดำ)</button></div>
     <div class="pv-actions">
       <button class="pa" data-exp="png"><span class="ic c-img">IMG</span>รูปภาพ</button>
       <button class="pa" data-exp="xlsx"><span class="ic c-xls">XLS</span>Excel</button>
@@ -432,26 +471,49 @@ $('#toastBtn').addEventListener('click',()=>{
 });
 
 /* ---------- preview ---------- */
+const GC=['#3d5a2a','#c9a227','#2f7d6d','#b5651d','#6b5b95','#4a7fb5','#a33b3b','#7a8b2e'];
 function renderPreview(){
-  const d=doc(),c=calc(d);let n=0,rows='';
-  d.groups.forEach(g=>{
+  const d=doc(),c=calc(d),color=(d.style||'color')==='color';let n=0,rows='';
+  document.querySelectorAll('#styleSw button').forEach(b=>b.classList.toggle('on',b.dataset.style===(color?'color':'formal')));
+  d.groups.forEach((g,gi)=>{
     const filled=g.items.filter(isFilled);
-    if(String(g.name).trim())rows+=`<tr><td></td><td class="gname">${esc(g.name)}</td><td></td><td></td><td></td><td></td><td></td></tr>`;
+    if(String(g.name).trim())rows+=color
+      ?`<tr class="grp"><td class="gname" colspan="7" style="--gc:${GC[gi%GC.length]}">${esc(g.name)}</td></tr>`
+      :`<tr><td></td><td class="gname">${esc(g.name)}</td><td></td><td></td><td></td><td></td><td></td></tr>`;
     filled.forEach(it=>{n++;rows+=`<tr><td class="c">${n}</td><td>${esc(it.name)}</td><td class="c">${esc(it.unit)}</td><td class="c">${it.qty===''?'':fmt(num(it.qty))}</td><td class="r">${it.price===''?'':fmt(num(it.price))}</td><td class="r">${fmt(itemTotal(it))}</td><td class="c">${esc(it.note)}</td></tr>`});
     if(d.showSub&&d.groups.length>1)rows+=`<tr class="sub"><td colspan="5" class="r">รวม${esc(g.name||'หมวดนี้')}</td><td class="r">${fmt(c.subs[g.id])}</td><td></td></tr>`;
   });
   rows+=`<tr class="total"><td colspan="5" class="r">รวม ${c.count} รายการ เป็นเงิน</td><td class="r">${fmt(c.total)}</td><td></td></tr>`;
   if(d.showBaht)rows+=`<tr><td colspan="7" class="baht">( ${bahtText(c.total)} )</td></tr>`;
   const signs=d.showSign&&d.signers.length?`<div class="signs">${d.signers.map(s=>`<div class="sign">(ลงชื่อ)..........................................${esc(s.label)}<br>( ${s.name?esc(s.name):'..........................................'} )${s.pos?'<br>'+esc(s.pos):''}</div>`).join('')}</div>`:'';
-  $('#paper').innerHTML=`<h1>${esc(d.title)}</h1>
-    <table>
+  const table=`<table>
       <colgroup><col style="width:9%"><col style="width:37%"><col style="width:9.5%"><col style="width:9%"><col style="width:11.5%"><col style="width:12%"><col style="width:12%"></colgroup>
       <thead><tr><th rowspan="2">ลำดับ</th><th rowspan="2">รายการ</th><th rowspan="2">หน่วยนับ</th><th rowspan="2">จำนวน</th><th colspan="2">${esc(d.budget)}</th><th rowspan="2">หมายเหตุ</th></tr>
       <tr><th>ราคา/หน่วย</th><th>ราคา/รวม</th></tr></thead>
       <tbody>${rows}</tbody>
-    </table>${signs}`;
+    </table>`;
+  const paper=$('#paper');paper.className=color?'color':'';
+  if(!color){paper.innerHTML=`<h1>${esc(d.title)}</h1>${table}${signs}`;fitPaper();return}
+  const named=d.groups.filter(g=>c.subs[g.id]>0);
+  const share=named.length>1&&c.total>0?`<div class="share"><div class="st">สัดส่วนงบประมาณตามหมวด</div>
+      <div class="sbar">${d.groups.map((g,gi)=>c.subs[g.id]>0?`<i style="width:${(c.subs[g.id]/c.total*100).toFixed(2)}%;background:${GC[gi%GC.length]}"></i>`:'').join('')}</div>
+      <div class="legend">${d.groups.map((g,gi)=>c.subs[g.id]>0?`<span><em style="background:${GC[gi%GC.length]}"></em>${esc(g.name||'ไม่ระบุหมวด')} ${fmt(c.subs[g.id])} บาท (${(c.subs[g.id]/c.total*100).toFixed(1)}%)</span>`:'').join('')}</div></div>`:'';
+  const maxIt=d.groups.flatMap(g=>g.items.filter(isFilled)).sort((x,y)=>itemTotal(y)-itemTotal(x))[0];
+  const now=new Date(),th=now.toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'});
+  paper.innerHTML=`<div class="band"><div class="kicker">บัญชีรายละเอียดประมาณการ${d.budget?' · '+esc(d.budget):''}</div>
+      <h1>${esc(String(d.title).replace(/^บัญชีรายละเอียดประมาณการ\s*/,'')||d.title)}</h1>
+      <div class="meta"><span>📋 ${c.count} รายการ</span><span>🗂 ${d.groups.filter(g=>g.items.some(isFilled)).length} หมวด</span><span>📅 จัดทำ ${th}</span></div></div>
+    <div class="body">
+      <div class="kpis">
+        <div class="kpi main"><small>ยอดประมาณการรวม</small><b>${fmt(c.total)}<span>บาท</span></b><div class="wd">( ${bahtText(c.total)} )</div></div>
+        <div class="kpi"><small>จำนวนรายการ</small><b>${c.count}<span>รายการ</span></b></div>
+        <div class="kpi"><small>รายการที่ใช้งบมากสุด</small><b style="font-size:16px;line-height:1.35;display:block">${maxIt?esc(String(maxIt.name).length>34?String(maxIt.name).slice(0,34)+'…':maxIt.name):'-'}</b><small>${maxIt?fmt(itemTotal(maxIt))+' บาท':''}</small></div>
+      </div>
+      ${share}${table}
+    </div>${signs}<div class="foot">จัดทำด้วย JOE ประมาณการ</div>`;
   fitPaper();
 }
+document.getElementById('styleSw').addEventListener('click',e=>{const b=e.target.closest('[data-style]');if(!b)return;doc().style=b.dataset.style;persist();renderPreview()});
 function fitPaper(){const w=$('#paperwrap'),p=$('#paper');const s=Math.min(1,w.clientWidth/794);p.style.transform=`scale(${s})`;w.style.height=(p.offsetHeight*s)+'px'}
 window.addEventListener('resize',()=>{if($('#preview').style.display==='block')fitPaper()});
 
@@ -622,6 +684,24 @@ async function buildXlsx(){
       lines.forEach(txt=>{ws.mergeCells(r,2,r,7);const cl=ws.getCell(r,2);cl.value=txt;cl.font=F;cl.alignment={horizontal:'right',vertical:'middle',indent:1};r++});r++});
   }
   function styleRow(rr){for(let col=1;col<=7;col++){const cl=ws.getCell(rr,col);cl.font=F;cl.border=BOX;if(!cl.alignment)cl.alignment={vertical:'middle'}}}
+  if((d.style||'color')==='color'){
+    const fill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+c}});
+    const t1=ws.getCell('A1');t1.fill=fill('2F4A20');t1.font={name:'TH SarabunPSK',size:18,bold:true,color:{argb:'FFFFFFFF'}};ws.getRow(1).height=Math.max(ws.getRow(1).height||0,34);
+    const soft={style:'thin',color:{argb:'FFC9D4BC'}},SB={top:soft,left:soft,bottom:soft,right:soft};
+    for(let rr=2;rr<=3;rr++)for(let col=1;col<=7;col++){const cl=ws.getCell(rr,col);cl.fill=fill('3D5A2A');cl.font={...FB,color:{argb:'FFFFFFFF'}};cl.border={top:{style:'thin',color:{argb:'FF55743F'}},left:{style:'thin',color:{argb:'FF55743F'}},bottom:{style:'thin',color:{argb:'FF55743F'}},right:{style:'thin',color:{argb:'FF55743F'}}}}
+    let zebra=0;
+    for(let rr=4;rr<=ws.rowCount;rr++){
+      const v1=ws.getCell(rr,1).value,v2=ws.getCell(rr,2).value,bordered=!!(ws.getCell(rr,2).border&&ws.getCell(rr,2).border.top);
+      if(!bordered)continue;
+      let f=null,font=null;const s1=String(v1==null?'':v1);
+      if(typeof v1==='number'){f=(zebra++%2)?'F8FAF4':'FFFFFF'}
+      else if(/^รวม .*รายการ เป็นเงิน/.test(s1)){f='F6E7B0';font={...FB,color:{argb:'FF3B2F05'}}}
+      else if(s1.startsWith('รวม')){f='EEF3E6';font={...FB,color:{argb:'FF2F4A20'}}}
+      else if(s1.startsWith('( ')){f='FFFAF0';font={...FB,color:{argb:'FF6B5A1E'}}}
+      else if(v2){f='E4ECD8';font={...FB,color:{argb:'FF2F4A20'}};zebra=0}
+      for(let col=1;col<=7;col++){const cl=ws.getCell(rr,col);if(f)cl.fill=fill(f);cl.border=SB;if(font&&(cl.value!=null))cl.font=font}
+    }
+  }
   const buf=await wb.xlsx.writeBuffer();
   return new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }

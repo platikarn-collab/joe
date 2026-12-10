@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JOE ประมาณการ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="vendor/html2canvas.min.js" defer></script>
+<script src="vendor/jspdf.umd.min.js" defer></script>
+<script src="vendor/exceljs.min.js" defer></script>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#3d5a2a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+:root{
+  --bg:#f3f4ef; --card:#fff; --ink:#1d2419; --muted:#6b7363; --line:#dfe2d8;
+  --acc:#3d5a2a; --acc2:#557a3b; --accbg:#e8efe0; --danger:#b3261e; --dangerbg:#fbe9e7;
+  --r:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Sarabun',system-ui,sans-serif;font-size:16px}
+body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+button{font-family:inherit;font-size:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,textarea,select{font-family:inherit;font-size:16px;color:var(--ink)}
+.wrap{max-width:720px;margin:0 auto;padding:0 12px}
+
+/* header */
+header{position:sticky;top:0;z-index:20;background:var(--acc);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 0 0}
+.hrow{display:flex;align-items:center;gap:8px}
+.brand{font-weight:700;font-size:19px;flex:1;letter-spacing:.2px}
+.hbtn{background:rgba(255,255,255,.14);color:#fff;border-radius:10px;padding:7px 11px;font-size:14px;font-weight:600;white-space:nowrap}
+.hbtn:active{background:rgba(255,255,255,.28)}
+.docsel{display:flex;gap:8px;margin-top:8px}
+.docsel select{flex:1;min-width:0;border:0;border-radius:10px;padding:8px 10px;background:#fff;font-size:15px}
+.tabs{display:flex;margin-top:10px}
+.tab{flex:1;padding:10px 0 11px;font-weight:600;color:rgba(255,255,255,.7);border-bottom:3px solid transparent}
+.tab.on{color:#fff;border-bottom-color:#d9e8b8}
+
+/* cards */
+.card{background:var(--card);border-radius:var(--r);padding:14px;margin:12px 0;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.lbl{display:block;font-size:13px;color:var(--muted);margin:0 0 4px;font-weight:600}
+.in{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:9px 11px;background:#fff;outline:none}
+.in:focus{border-color:var(--acc2);box-shadow:0 0 0 3px var(--accbg)}
+textarea.in{resize:vertical;min-height:62px;line-height:1.45}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* group */
+.group{background:var(--card);border-radius:var(--r);margin:14px 0;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.ghead{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--accbg);border-bottom:1px solid var(--line)}
+.ghead .in{background:#fff;font-weight:700}
+.gsub{font-size:13px;color:var(--acc);font-weight:700;white-space:nowrap}
+.mini{display:flex;gap:4px}
+.ib{width:32px;height:32px;flex:none;border-radius:9px;display:grid;place-items:center;color:var(--muted);font-size:16px;background:#f2f3ee}
+.ib:active{background:#e3e5dd}
+.ib.del{color:var(--danger);background:var(--dangerbg)}
+.items{padding:2px 12px}
+.item{padding:12px 0;border-bottom:1px dashed var(--line)}
+.item:last-child{border-bottom:0}
+.r1{display:flex;align-items:center;gap:8px}
+.no{min-width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700}
+.r1 .in{flex:1;min-width:0}
+.r2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.9fr) minmax(0,1fr);gap:8px;margin-top:9px}
+.fld{min-width:0}
+.fld span{display:block;font-size:12px;color:var(--muted);margin-bottom:3px;font-weight:600}
+.fld .in{padding:8px 9px;text-align:right}
+.fld.unit .in{text-align:left}
+.stepper{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.stepper:focus-within{border-color:var(--acc2)}
+.stepper button{width:34px;flex:none;font-size:20px;font-weight:700;color:var(--acc);background:#f4f6ef}
+.stepper button:active{background:var(--accbg)}
+.stepper input{flex:1;min-width:0;border:0;outline:none;text-align:center;padding:8px 2px;font-weight:700}
+.r3{display:flex;align-items:center;gap:8px;margin-top:8px}
+.r3 .in{flex:1;min-width:0;padding:7px 10px;font-size:15px}
+.tot{white-space:nowrap;font-size:14px;color:var(--muted)}
+.tot b{color:var(--ink);font-size:17px}
+.addi{display:block;width:calc(100% - 24px);margin:4px 12px 12px;padding:10px;border:1.5px dashed var(--acc2);border-radius:10px;color:var(--acc);font-weight:700;background:#fafcf7}
+.addg{display:block;width:100%;padding:13px;border-radius:var(--r);background:var(--card);border:1.5px dashed var(--acc2);color:var(--acc);font-weight:700}
+
+.opt{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.opt:last-of-type{border-bottom:0}
+.sw{position:relative;width:46px;height:28px;flex:none}
+.sw input{opacity:0;width:0;height:0}
+.sw i{position:absolute;inset:0;background:#cfd3c8;border-radius:20px;transition:.2s}
+.sw i:before{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw input:checked+i{background:var(--acc2)}
+.sw input:checked+i:before{transform:translateX(18px)}
+.signer{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
+.signer .top{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.signer .top .in{flex:1}
+.sgrid{display:grid;gap:8px}
+.linkbtn{color:var(--acc);font-weight:700;padding:8px 0}
+
+/* bottom bar */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px rgba(0,0,0,.06)}
+.bar .wrap{display:flex;align-items:center;gap:10px}
+.sum{flex:1;min-width:0}
+.sum small{display:block;color:var(--muted);font-size:13px}
+.sum b{font-size:22px;color:var(--acc)}
+.cta{background:var(--acc);color:#fff;border-radius:12px;padding:12px 18px;font-weight:700}
+.cta:active{background:var(--acc2)}
+
+/* preview */
+#preview{display:none;padding-top:12px}
+.pv-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.pa{background:#fff;border-radius:12px;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.pa .ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px}
+.paperwrap{overflow:hidden;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.12);background:#fff}
+#paper{width:794px;background:#fff;color:#000;padding:44px 40px 50px;transform-origin:top left;font-family:'Sarabun',sans-serif}
+#paper h1{font-size:19px;font-weight:700;text-align:center;margin:0 0 12px;line-height:1.4}
+#paper table{width:100%;border-collapse:collapse;font-size:15px;table-layout:fixed}
+#paper th,#paper td{border:1px solid #000;padding:4px 6px;line-height:1.35;vertical-align:middle}
+#paper th{font-weight:700;text-align:center}
+#paper td.c{text-align:center}
+#paper td.r{text-align:right}
+#paper td.gname{font-weight:700;text-align:center}
+#paper tr.total td{font-weight:700}
+#paper tr.sub td{font-weight:600;background:#fafafa}
+#paper .baht{text-align:center;font-weight:600}
+#paper .signs{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:18px 30px;margin-top:40px;font-size:15px}
+#paper .sign{text-align:center;min-width:270px;line-height:1.75}
+
+/* sheet + dialogs */
+.scrim{position:fixed;inset:0;background:rgba(20,25,15,.45);z-index:50;display:none;align-items:flex-end;justify-content:center}
+.scrim.on{display:flex}
+.sheet{background:#fff;width:100%;max-width:720px;border-radius:18px 18px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.sheet h3{margin:0 0 12px;font-size:18px}
+.sopt{display:flex;align-items:center;gap:12px;width:100%;padding:12px 6px;border-bottom:1px solid var(--line);text-align:left}
+.sopt:last-child{border-bottom:0}
+.sopt .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:14px;flex:none}
+.sopt b{display:block}
+.sopt small{color:var(--muted)}
+.c-img{background:#2f7d6d}.c-xls{background:#1f7244}.c-pdf{background:#c0392b}.c-txt{background:#06c755}
+.dlg{background:#fff;border-radius:16px;padding:18px;width:calc(100% - 40px);max-width:380px;margin:auto}
+.scrim.center{align-items:center}
+.dlg p{margin:0 0 16px;line-height:1.5}
+.dlg .acts{display:flex;gap:10px;justify-content:flex-end}
+.btn{padding:10px 16px;border-radius:10px;font-weight:700;background:#eef0ea}
+.btn.danger{background:var(--danger);color:#fff}
+.btn.pri{background:var(--acc);color:#fff}
+.imgview img{width:100%;border-radius:8px;border:1px solid var(--line);display:block}
+.imgview p{font-size:14px;color:var(--muted);margin:10px 0}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#22281e;color:#fff;padding:10px 14px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:.25s;z-index:60;display:flex;gap:12px;align-items:center;max-width:calc(100% - 32px)}
+.toast.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
+.toast button{color:#cfe6a6;font-weight:700}
+.bigbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px;border-radius:12px;font-weight:700;font-size:17px;color:#fff}
+.bigbtn.line{background:#06c755}.bigbtn.line:active{background:#05a948}
+.bigbtn .lg{background:#fff;color:#06c755;border-radius:6px;padding:1px 6px;font-size:12px;font-weight:800}
+.install{display:flex;align-items:center;gap:12px;background:#fff8e1;border:1px solid #f0d98a;border-radius:var(--r);padding:12px 14px;margin:12px 0;width:100%;text-align:left;font-weight:600}
+.install b{display:block}.install small{color:var(--muted);font-weight:400}
+.busy{position:fixed;inset:0;background:rgba(255,255,255,.7);z-index:70;display:none;place-items:center;font-weight:700;color:var(--acc)}
+.busy.on{display:grid}
+.empty{color:var(--muted);text-align:center;padding:14px 0;font-size:14px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="hrow">
+      <div class="brand">ประมาณการ</div>
+      <button class="hbtn" data-act="newdoc">＋ ใหม่</button>
+      <button class="hbtn" data-act="dupdoc">ทำสำเนา</button>
+      <button class="hbtn" data-act="deldoc" aria-label="ลบชุดนี้">ลบ</button>
+    </div>
+    <div class="docsel"><select id="docSel" aria-label="เลือกชุดประมาณการ"></select></div>
+    <div class="tabs">
+      <button class="tab on" data-tab="edit">แก้ไขรายการ</button>
+      <button class="tab" data-tab="preview">ดูฟอร์ม / ส่งออก</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <button class="install" id="installBtn" hidden><span style="font-size:26px">📲</span><span><b>ติดตั้งลงโทรศัพท์</b><small>เปิดได้จากหน้าจอ ใช้ได้แม้ไม่มีเน็ต</small></span></button>
+  <section id="editor"></section>
+  <div class="card" id="backupCard">
+    <div style="font-weight:700;margin-bottom:4px">สำรอง / ย้ายข้อมูล</div>
+    <div style="font-size:14px;color:var(--muted);margin-bottom:10px">ข้อมูลเก็บในโทรศัพท์เครื่องนี้เท่านั้น ควรสำรองไว้ก่อนล้างเครื่องหรือเปลี่ยนโทรศัพท์</div>
+    <div style="display:flex;gap:10px"><button class="btn" style="flex:1" id="backupBtn">สำรองข้อมูล</button><button class="btn" style="flex:1" id="restoreBtn">กู้คืนจากไฟล์</button></div>
+    <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+  </div>
+  <section id="preview">
+    <div class="pv-actions">
+      <button class="pa" data-exp="png"><span class="ic c-img">IMG</span>รูปภาพ</button>
+      <button class="pa" data-exp="xlsx"><span class="ic c-xls">XLS</span>Excel</button>
+      <button class="pa" data-exp="pdf"><span class="ic c-pdf">PDF</span>PDF</button>
+      <button class="pa" data-exp="line"><span class="ic c-txt">LINE</span>แชร์ LINE</button>
+    </div>
+    <div class="paperwrap" id="paperwrap"><div id="paper"></div></div>
+    <div style="height:16px"></div>
+  </section>
+</main>
+
+<div class="bar">
+  <div class="wrap">
+    <div class="sum"><small id="sumLabel">รวม 0 รายการ เป็นเงิน</small><b id="sumVal">0</b> <span style="color:var(--muted)">บาท</span></div>
+    <button class="cta" data-act="openexp">ส่งออก</button>
+  </div>
+</div>
+
+<datalist id="units">
+  <option>ลัง</option><option>แพ็ค</option><option>ถุง</option><option>ขวด</option><option>กล่อง</option><option>ชุด</option><option>อัน</option><option>ชิ้น</option><option>โหล</option><option>กก.</option><option>ลิตร</option><option>คน</option><option>โต๊ะ</option><option>ถาด</option><option>ม้วน</option><option>แผ่น</option><option>รีม</option><option>ครั้ง</option><option>วัน</option>
+</datalist>
+
+<div class="scrim" id="expSheet">
+  <div class="sheet">
+    <h3>ส่งออก / แชร์</h3>
+    <button class="sopt" data-exp="line"><span class="ic c-txt">LINE</span><span><b>แชร์เข้า LINE</b><small>ส่งไฟล์หรือข้อความให้เพื่อน / กลุ่ม</small></span></button>
+    <button class="sopt" data-exp="png"><span class="ic c-img">IMG</span><span><b>รูปภาพ (PNG)</b><small>ส่งเข้ากลุ่ม LINE ได้ทันที</small></span></button>
+    <button class="sopt" data-exp="xlsx"><span class="ic c-xls">XLS</span><span><b>Excel (.xlsx)</b><small>รูปแบบเดียวกับฟอร์มเดิม มีสูตรคำนวณ</small></span></button>
+    <button class="sopt" data-exp="pdf"><span class="ic c-pdf">PDF</span><span><b>PDF (A4)</b><small>สำหรับพิมพ์หรือแนบเอกสาร</small></span></button>
+    <button class="sopt" data-exp="txt"><span class="ic c-txt">LINE</span><span><b>คัดลอกเป็นข้อความ</b><small>วางในแชท LINE ได้</small></span></button>
+  </div>
+</div>
+
+<div class="scrim center" id="confirmDlg">
+  <div class="dlg"><p id="confirmMsg"></p><div class="acts"><button class="btn" data-act="cancelconfirm">ยกเลิก</button><button class="btn danger" id="confirmOk">ลบ</button></div></div>
+</div>
+
+<div class="scrim" id="readySheet">
+  <div class="sheet imgview">
+    <h3 id="readyTitle">ไฟล์พร้อมแล้ว</h3>
+    <div id="readyName" style="color:var(--muted);font-size:14px;margin:-6px 0 12px"></div>
+    <img id="imgOut" alt="รูปภาพฟอร์มประมาณการ">
+    <p id="imgHint">หรือกดค้างที่รูป เพื่อบันทึก/แชร์</p>
+    <button class="bigbtn line" id="readyShare"><span class="lg">LINE</span> แชร์ไฟล์ให้เพื่อน</button>
+    <div class="acts" style="display:flex;gap:10px;margin-top:10px"><button class="btn" style="flex:1" id="readySave">บันทึกลงเครื่อง</button><button class="btn" style="flex:1" data-act="closeready">ปิด</button></div>
+  </div>
+</div>
+
+<div class="scrim" id="lineSheet">
+  <div class="sheet">
+    <h3>แชร์เข้า LINE</h3>
+    <button class="sopt" data-linefile="png"><span class="ic c-img">IMG</span><span><b>ส่งเป็นรูปภาพ</b><small>เพื่อนเปิดดูในแชทได้ทันที แนะนำ</small></span></button>
+    <button class="sopt" data-linefile="pdf"><span class="ic c-pdf">PDF</span><span><b>ส่งเป็นไฟล์ PDF</b><small>สำหรับพิมพ์ / แนบเอกสาร</small></span></button>
+    <button class="sopt" data-linefile="xlsx"><span class="ic c-xls">XLS</span><span><b>ส่งเป็นไฟล์ Excel</b><small>ให้เพื่อนแก้ไขต่อได้</small></span></button>
+    <a class="sopt" id="lineText" href="https://line.me/R/share" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><span class="ic c-txt">TXT</span><span><b>ส่งเป็นข้อความ</b><small>เปิดแอป LINE แล้วเลือกแชท/กลุ่มที่จะส่ง</small></span></a>
+  </div>
+</div>
+
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastBtn" hidden>เลิกทำ</button></div>
+<div class="busy" id="busy">กำลังสร้างไฟล์…</div>
+
+<script>
+(function(){
+'use strict';
+const LS_KEY='estimate-app-v1';
+const $=s=>document.querySelector(s);
+const uid=()=>Math.random().toString(36).slice(2,10);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(String(v==null?'':v).replace(/,/g,''));return isFinite(n)?n:0};
+const r2=n=>Math.round(n*100)/100;
+const fmt=n=>{n=r2(n);return n.toLocaleString('en-US',{minimumFractionDigits:Number.isInteger(n)?0:2,maximumFractionDigits:2})};
+
+function newItem(o){return Object.assign({id:uid(),name:'',unit:'',qty:'',price:'',note:''},o||{})}
+function newGroup(name,items){return {id:uid(),name:name||'',items:items||[newItem()]}}
+function seedDoc(){
+  return {id:uid(),title:'บัญชีรายละเอียดประมาณการงานเลี้ยงสงกรานต์ รพ.ค่ายวีรวัฒน์โยธิน พ.ศ.2569',budget:'งป.2569',
+    groups:[newGroup('เครื่องดื่ม',[
+      newItem({name:'เบียร์สิงห์ 620 ML (ลัง 12 ขวด)',unit:'ลัง',qty:15,price:685}),
+      newItem({name:'น้ำดื่ม 600 ML (แพ็ค 12 ขวด)',unit:'แพ็ค',qty:10,price:50}),
+      newItem({name:'น้ำอัดลม 330 ML ขวดเล็ก (แพ็ค 12 ขวด)',unit:'แพ็ค',qty:10,price:135}),
+      newItem({name:'น้ำแข็ง',unit:'ถุง',qty:15,price:40,note:'5 ถัง/3 ถุง'}),
+      newItem({name:'แก้วพลาสติกทึบ 18 ออนซ์ (แพ็ค 50 ใบ)',unit:'แพ็ค',qty:2,price:120})
+    ])],
+    showBaht:true,showSub:false,showSign:false,
+    signers:[{id:uid(),label:'ผู้ประมาณการ',name:'',pos:''}],updated:Date.now()};
+}
+function blankDoc(){
+  return {id:uid(),title:'บัญชีรายละเอียดประมาณการ',budget:'งป.'+(new Date().getFullYear()+543),
+    groups:[newGroup('')],showBaht:true,showSub:false,showSign:false,
+    signers:[{id:uid(),label:'ผู้ประมาณการ',name:'',pos:''}],updated:Date.now()};
+}
+
+let store;
+try{store=JSON.parse(localStorage.getItem(LS_KEY)||'null')}catch(e){store=null}
+if(!store||!Array.isArray(store.docs)||!store.docs.length){const d=seedDoc();store={docs:[d],cur:d.id}}
+if(!store.docs.find(d=>d.id===store.cur))store.cur=store.docs[0].id;
+const doc=()=>store.docs.find(d=>d.id===store.cur);
+let saveT;
+function persist(){doc().updated=Date.now();clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(LS_KEY,JSON.stringify(store))}catch(e){}},300)}
+
+/* ---------- Thai baht text ---------- */
+const TD=['','หนึ่ง','สอง','สาม','สี่','ห้า','หก','เจ็ด','แปด','เก้า'],TP=['','สิบ','ร้อย','พัน','หมื่น','แสน'];
+function readSix(n,prefixed){const s=String(n),L=s.length;let o='';
+  for(let i=0;i<L;i++){const d=+s[i],p=L-1-i;if(!d)continue;
+    if(p===0&&d===1&&(L>1||prefixed))o+='เอ็ด';else if(p===1&&d===2)o+='ยี่สิบ';else if(p===1&&d===1)o+='สิบ';else o+=TD[d]+TP[p];}
+  return o}
+function readNum(n,prefixed){if(n>=1e6){const hi=Math.floor(n/1e6),lo=n%1e6;return readNum(hi,prefixed)+'ล้าน'+(lo?readSix(lo,true):'')}return readSix(n,prefixed)}
+function bahtText(x){x=r2(Math.abs(x));if(!x)return 'ศูนย์บาทถ้วน';const b=Math.floor(x),s=Math.round((x-b)*100);
+  let o='';if(b)o+=readNum(b)+'บาท';o+=s?readNum(s)+'สตางค์':'ถ้วน';return o}
+
+/* ---------- calc ---------- */
+const itemTotal=it=>r2(num(it.qty)*num(it.price));
+const isFilled=it=>String(it.name).trim()!==''||itemTotal(it)!==0;
+function calc(d){let count=0,total=0;const subs={};
+  d.groups.forEach(g=>{let s=0;g.items.forEach(it=>{if(isFilled(it)){count++;s+=itemTotal(it)}});subs[g.id]=r2(s);total+=s});
+  return {count,total:r2(total),subs}}
+
+/* ---------- doc switcher ---------- */
+function renderDocSel(){
+  const sel=$('#docSel');
+  sel.innerHTML=store.docs.slice().sort((a,b)=>b.updated-a.updated).map(d=>{
+    const t=(d.title||'(ไม่มีชื่อ)').replace(/^บัญชีรายละเอียด/,'');
+    return `<option value="${d.id}"${d.id===store.cur?' selected':''}>${esc(t.length>60?t.slice(0,60)+'…':t)}</option>`}).join('');
+}
+
+/* ---------- editor ---------- */
+function renderEditor(){
+  const d=doc();let n=0;
+  const groups=d.groups.map((g,gi)=>{
+    const items=g.items.map((it,ii)=>{n++;return `
+      <div class="item" data-g="${gi}" data-i="${ii}">
+        <div class="r1"><span class="no">${n}</span>
+          <input class="in" data-f="name" value="${esc(it.name)}" placeholder="ชื่อรายการ">
+          <div class="mini"><button class="ib" data-act="iup" aria-label="เลื่อนขึ้น">↑</button><button class="ib" data-act="idown" aria-label="เลื่อนลง">↓</button><button class="ib del" data-act="idel" aria-label="ลบรายการ">✕</button></div>
+        </div>
+        <div class="r2">
+          <div class="fld"><span>จำนวน</span><div class="stepper"><button data-act="dec" aria-label="ลด">−</button><input data-f="qty" inputmode="decimal" value="${esc(it.qty)}" placeholder="0"><button data-act="inc" aria-label="เพิ่ม">+</button></div></div>
+          <div class="fld unit"><span>หน่วยนับ</span><input class="in" data-f="unit" list="units" value="${esc(it.unit)}" placeholder="หน่วย"></div>
+          <div class="fld"><span>ราคา/หน่วย</span><input class="in" data-f="price" inputmode="decimal" value="${esc(it.price)}" placeholder="0"></div>
+        </div>
+        <div class="r3"><input class="in" data-f="note" value="${esc(it.note)}" placeholder="หมายเหตุ (ถ้ามี)"><div class="tot">รวม <b data-tot>${fmt(itemTotal(it))}</b></div></div>
+      </div>`}).join('');
+    return `<div class="group" data-g="${gi}">
+      <div class="ghead"><input class="in" data-gf="name" value="${esc(g.name)}" placeholder="ชื่อหมวด เช่น เครื่องดื่ม (เว้นว่างได้)">
+        <span class="gsub" data-gsub></span>
+        <div class="mini"><button class="ib" data-act="gup" aria-label="เลื่อนหมวดขึ้น">↑</button><button class="ib" data-act="gdown" aria-label="เลื่อนหมวดลง">↓</button><button class="ib del" data-act="gdel" aria-label="ลบหมวด">✕</button></div></div>
+      <div class="items">${items||'<div class="empty">ยังไม่มีรายการ</div>'}</div>
+      <button class="addi" data-act="iadd">＋ เพิ่มรายการ</button>
+    </div>`}).join('');
+
+  const signers=d.signers.map((s,si)=>`
+    <div class="signer" data-s="${si}">
+      <div class="top"><input class="in" data-sf="label" value="${esc(s.label)}" placeholder="ตำแหน่งท้ายลายเซ็น เช่น ผู้ประมาณการ"><button class="ib del" data-act="sdel" aria-label="ลบผู้ลงนาม">✕</button></div>
+      <div class="sgrid"><input class="in" data-sf="name" value="${esc(s.name)}" placeholder="ยศ ชื่อ สกุล"><input class="in" data-sf="pos" value="${esc(s.pos)}" placeholder="ตำแหน่ง"></div>
+    </div>`).join('');
+
+  $('#editor').innerHTML=`
+    <div class="card">
+      <label class="lbl" for="fTitle">ชื่อเรื่อง (หัวฟอร์ม)</label>
+      <textarea class="in" id="fTitle" data-doc="title" rows="2">${esc(d.title)}</textarea>
+      <div style="height:10px"></div>
+      <label class="lbl" for="fBudget">หัวคอลัมน์งบประมาณ</label>
+      <input class="in" id="fBudget" data-doc="budget" value="${esc(d.budget)}" placeholder="เช่น งป.2569">
+    </div>
+    ${groups}
+    <button class="addg" data-act="gadd">＋ เพิ่มหมวด</button>
+    <div class="card">
+      <div class="opt"><span>แสดงจำนวนเงินเป็นตัวอักษร</span><label class="sw"><input type="checkbox" data-opt="showBaht"${d.showBaht?' checked':''}><i></i></label></div>
+      <div class="opt"><span>แสดงยอดรวมแต่ละหมวด</span><label class="sw"><input type="checkbox" data-opt="showSub"${d.showSub?' checked':''}><i></i></label></div>
+      <div class="opt"><span>แสดงช่องลงชื่อท้ายฟอร์ม</span><label class="sw"><input type="checkbox" data-opt="showSign"${d.showSign?' checked':''}><i></i></label></div>
+      <div id="signBox" style="display:${d.showSign?'block':'none'}">${signers}<button class="linkbtn" data-act="sadd">＋ เพิ่มผู้ลงนาม</button></div>
+    </div>`;
+  updateTotals();
+}
+
+function updateTotals(){
+  const d=doc(),c=calc(d);
+  document.querySelectorAll('#editor .item').forEach(el=>{const it=d.groups[+el.dataset.g].items[+el.dataset.i];el.querySelector('[data-tot]').textContent=fmt(itemTotal(it))});
+  document.querySelectorAll('#editor .group').forEach(el=>{const g=d.groups[+el.dataset.g];el.querySelector('[data-gsub]').textContent=d.groups.length>1?fmt(c.subs[g.id]):''});
+  $('#sumLabel').textContent=`รวม ${c.count} รายการ เป็นเงิน`;
+  $('#sumVal').textContent=fmt(c.total);
+}
+
+const ed=$('#editor');
+ed.addEventListener('input',e=>{
+  const t=e.target,d=doc();
+  if(t.dataset.doc){d[t.dataset.doc]=t.value;if(t.dataset.doc==='title')renderDocSel()}
+  else if(t.dataset.gf){d.groups[+t.closest('[data-g]').dataset.g].name=t.value}
+  else if(t.dataset.sf){d.signers[+t.closest('[data-s]').dataset.s][t.dataset.sf]=t.value}
+  else if(t.dataset.f){const el=t.closest('.item');d.groups[+el.dataset.g].items[+el.dataset.i][t.dataset.f]=t.value;
+    if(t.dataset.f==='qty'||t.dataset.f==='price'||t.dataset.f==='name')updateTotals()}
+  else return;
+  persist();
+});
+ed.addEventListener('change',e=>{
+  const t=e.target;if(!t.dataset.opt)return;
+  doc()[t.dataset.opt]=t.checked;persist();
+  if(t.dataset.opt==='showSign')$('#signBox').style.display=t.checked?'block':'none';
+});
+
+let lastDel=null;
+function move(arr,i,dir){const j=i+dir;if(j<0||j>=arr.length)return false;[arr[i],arr[j]]=[arr[j],arr[i]];return true}
+function focusItem(gi,ii){const el=document.querySelector(`#editor .item[data-g="${gi}"][data-i="${ii}"]`);if(el){el.scrollIntoView({block:'center',behavior:'smooth'});const inp=el.querySelector('[data-f="name"]');setTimeout(()=>inp.focus(),250)}}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act],[data-tab],[data-exp]');
+  if(!b){if(e.target.classList.contains('scrim')&&e.target.id!=='confirmDlg')e.target.classList.remove('on');return}
+  if(b.dataset.tab){showTab(b.dataset.tab);return}
+  if(b.dataset.exp){$('#expSheet').classList.remove('on');doExport(b.dataset.exp);return}
+  const act=b.dataset.act,d=doc();
+  const gEl=b.closest('[data-g]'),gi=gEl?+gEl.dataset.g:-1;
+  const iEl=b.closest('.item'),ii=iEl?+iEl.dataset.i:-1;
+  const g=gi>=0?d.groups[gi]:null;
+  switch(act){
+    case 'inc':case 'dec':{const it=g.items[ii];let q=num(it.qty)+(act==='inc'?1:-1);if(q<0)q=0;it.qty=q;iEl.querySelector('[data-f="qty"]').value=q;updateTotals();persist();return}
+    case 'iadd':g.items.push(newItem());renderEditor();persist();focusItem(gi,g.items.length-1);return;
+    case 'idel':{const it=g.items.splice(ii,1)[0];lastDel={type:'item',gid:g.id,idx:ii,data:it};renderEditor();persist();toast('ลบรายการแล้ว',true);return}
+    case 'iup':case 'idown':if(move(g.items,ii,act==='iup'?-1:1)){renderEditor();persist()}return;
+    case 'gadd':d.groups.push(newGroup(''));renderEditor();persist();focusItem(d.groups.length-1,0);return;
+    case 'gdel':{const gg=d.groups.splice(gi,1)[0];lastDel={type:'group',idx:gi,data:gg};if(!d.groups.length)d.groups.push(newGroup(''));renderEditor();persist();toast('ลบหมวดแล้ว',true);return}
+    case 'gup':case 'gdown':if(move(d.groups,gi,act==='gup'?-1:1)){renderEditor();persist()}return;
+    case 'sadd':d.signers.push({id:uid(),label:'',name:'',pos:''});renderEditor();persist();return;
+    case 'sdel':d.signers.splice(+b.closest('[data-s]').dataset.s,1);renderEditor();persist();return;
+    case 'openexp':$('#expSheet').classList.add('on');return;
+    case 'newdoc':{const nd=blankDoc();store.docs.push(nd);store.cur=nd.id;persist();refreshAll();showTab('edit');toast('สร้างชุดประมาณการใหม่แล้ว');return}
+    case 'dupdoc':{const nd=JSON.parse(JSON.stringify(d));nd.id=uid();nd.title=d.title+' (สำเนา)';nd.groups.forEach(x=>{x.id=uid();x.items.forEach(y=>y.id=uid())});store.docs.push(nd);store.cur=nd.id;persist();refreshAll();toast('ทำสำเนาแล้ว');return}
+    case 'deldoc':askConfirm(`ลบชุดประมาณการ “${d.title||'(ไม่มีชื่อ)'}” ทั้งชุด?`,()=>{
+        store.docs=store.docs.filter(x=>x.id!==d.id);if(!store.docs.length)store.docs.push(blankDoc());store.cur=store.docs[0].id;persist();refreshAll();toast('ลบแล้ว')});return;
+    case 'cancelconfirm':$('#confirmDlg').classList.remove('on');return;
+    case 'closeready':$('#readySheet').classList.remove('on');return;
+  }
+});
+
+$('#docSel').addEventListener('change',e=>{store.cur=e.target.value;try{localStorage.setItem(LS_KEY,JSON.stringify(store))}catch(_){}refreshAll()});
+
+function askConfirm(msg,ok){$('#confirmMsg').textContent=msg;$('#confirmDlg').classList.add('on');
+  $('#confirmOk').onclick=()=>{$('#confirmDlg').classList.remove('on');ok()}}
+
+let toastT;
+function toast(msg,undo){const t=$('#toast');$('#toastMsg').textContent=msg;$('#toastBtn').hidden=!undo;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),undo?5000:2600)}
+$('#toastBtn').addEventListener('click',()=>{
+  if(!lastDel)return;const d=doc();
+  if(lastDel.type==='item'){const g=d.groups.find(x=>x.id===lastDel.gid);if(g)g.items.splice(lastDel.idx,0,lastDel.data)}
+  else{if(d.groups.length===1&&!calc(d).count&&!d.groups[0].name)d.groups=[];d.groups.splice(lastDel.idx,0,lastDel.data)}
+  lastDel=null;renderEditor();persist();$('#toast').classList.remove('on');
+});
+
+/* ---------- preview ---------- */
+function renderPreview(){
+  const d=doc(),c=calc(d);let n=0,rows='';
+  d.groups.forEach(g=>{
+    const filled=g.items.filter(isFilled);
+    if(String(g.name).trim())rows+=`<tr><td></td><td class="gname">${esc(g.name)}</td><td></td><td></td><td></td><td></td><td></td></tr>`;
+    filled.forEach(it=>{n++;rows+=`<tr><td class="c">${n}</td><td>${esc(it.name)}</td><td class="c">${esc(it.unit)}</td><td class="c">${it.qty===''?'':fmt(num(it.qty))}</td><td class="r">${it.price===''?'':fmt(num(it.price))}</td><td class="r">${fmt(itemTotal(it))}</td><td class="c">${esc(it.note)}</td></tr>`});
+    if(d.showSub&&d.groups.length>1)rows+=`<tr class="sub"><td colspan="5" class="r">รวม${esc(g.name||'หมวดนี้')}</td><td class="r">${fmt(c.subs[g.id])}</td><td></td></tr>`;
+  });
+  rows+=`<tr class="total"><td colspan="5" class="r">รวม ${c.count} รายการ เป็นเงิน</td><td class="r">${fmt(c.total)}</td><td></td></tr>`;
+  if(d.showBaht)rows+=`<tr><td colspan="7" class="baht">( ${bahtText(c.total)} )</td></tr>`;
+  const signs=d.showSign&&d.signers.length?`<div class="signs">${d.signers.map(s=>`<div class="sign">(ลงชื่อ)..........................................${esc(s.label)}<br>( ${s.name?esc(s.name):'..........................................'} )${s.pos?'<br>'+esc(s.pos):''}</div>`).join('')}</div>`:'';
+  $('#paper').innerHTML=`<h1>${esc(d.title)}</h1>
+    <table>
+      <colgroup><col style="width:9%"><col style="width:37%"><col style="width:9.5%"><col style="width:9%"><col style="width:11.5%"><col style="width:12%"><col style="width:12%"></colgroup>
+      <thead><tr><th rowspan="2">ลำดับ</th><th rowspan="2">รายการ</th><th rowspan="2">หน่วยนับ</th><th rowspan="2">จำนวน</th><th colspan="2">${esc(d.budget)}</th><th rowspan="2">หมายเหตุ</th></tr>
+      <tr><th>ราคา/หน่วย</th><th>ราคา/รวม</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>${signs}`;
+  fitPaper();
+}
+function fitPaper(){const w=$('#paperwrap'),p=$('#paper');const s=Math.min(1,w.clientWidth/794);p.style.transform=`scale(${s})`;w.style.height=(p.offsetHeight*s)+'px'}
+window.addEventListener('resize',()=>{if($('#preview').style.display==='block')fitPaper()});
+
+function showTab(t){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));
+  $('#editor').style.display=t==='edit'?'block':'none';
+  $('#preview').style.display=t==='preview'?'block':'none';
+  $('#backupCard').style.display=t==='edit'?'block':'none';
+  if(t==='preview')renderPreview();
+  window.scrollTo(0,0);
+}
+function refreshAll(){renderDocSel();renderEditor();if($('#preview').style.display==='block')renderPreview()}
+
+/* ---------- export ---------- */
+function baseName(){const t=(doc().title||'ประมาณการ').replace(/^บัญชีรายละเอียด/,'').replace(/[\\/:*?"<>|\n\r]+/g,' ').trim();return (t||'ประมาณการ').slice(0,80)}
+async function getDownloads(){try{if(window.claude&&typeof window.claude.use==='function')return await window.claude.use('downloads')}catch(e){}return null}
+async function saveFile(filename,blob){
+  const dl=await getDownloads();
+  if(dl){try{await dl.save({filename,data:blob});toast('บันทึกไฟล์แล้ว');return true}
+    catch(e){const c=e&&e.code;if(c==='declined'){toast('ยกเลิกการบันทึก');return false}
+      if(c==='rate_limited'){toast('รอสักครู่แล้วลองอีกครั้ง');return false}}}
+  try{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast('กำลังดาวน์โหลด…');return true}
+  catch(e){toast('บันทึกไฟล์ไม่ได้ในหน้าจอนี้');return false}
+}
+async function capture(){
+  showTab('preview');
+  try{await document.fonts.ready}catch(e){}
+  await new Promise(r=>setTimeout(r,60));
+  return html2canvas($('#paper'),{scale:2,backgroundColor:'#ffffff',useCORS:true,
+    onclone:(cd)=>{const p=cd.getElementById('paper');p.style.transform='none';const w=cd.getElementById('paperwrap');w.style.height='auto';w.style.overflow='visible'}});
+}
+const busy=on=>$('#busy').classList.toggle('on',on);
+const canvasBlob=(cv,type,q)=>new Promise(r=>cv.toBlob(r,type,q));
+
+let ready=null;
+async function makeFile(kind){
+  if(kind==='png'){
+    if(typeof html2canvas==='undefined')throw new Error('lib');
+    const cv=await capture();const blob=await canvasBlob(cv,'image/png');
+    return {blob,name:baseName()+'.png',kind,preview:cv.toDataURL('image/png')}}
+  if(kind==='pdf'){
+    if(typeof html2canvas==='undefined'||!window.jspdf)throw new Error('lib');
+    const cv=await capture();
+    const {jsPDF}=window.jspdf;const pdf=new jsPDF({orientation:'p',unit:'mm',format:'a4'});
+    const pw=210,ph=297,pagePx=Math.floor(cv.width*ph/pw);
+    for(let y=0,pg=0;y<cv.height;y+=pagePx,pg++){
+      const h=Math.min(pagePx,cv.height-y);const part=document.createElement('canvas');part.width=cv.width;part.height=h;
+      const ctx=part.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,part.width,h);ctx.drawImage(cv,0,y,cv.width,h,0,0,cv.width,h);
+      if(pg)pdf.addPage();pdf.addImage(part.toDataURL('image/jpeg',0.92),'JPEG',0,0,pw,h*pw/cv.width);
+    }
+    return {blob:pdf.output('blob'),name:baseName()+'.pdf',kind}}
+  if(kind==='xlsx'){
+    if(typeof ExcelJS==='undefined')throw new Error('lib');
+    return {blob:await buildXlsx(),name:baseName()+'.xlsx',kind}}
+}
+const KIND_TXT={png:'รูปภาพ',pdf:'PDF',xlsx:'Excel'};
+const MIME={png:'image/png',pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json'};
+async function doExport(kind){
+  if(kind==='line'){openLine();return}
+  if(kind==='txt'){await copyText();return}
+  try{busy(true);ready=await makeFile(kind);busy(false);showReady()}
+  catch(e){busy(false);toast(e&&e.message==='lib'?'โหลดเครื่องมือส่งออกไม่สำเร็จ ลองปิดแล้วเปิดแอปใหม่':'สร้างไฟล์ไม่สำเร็จ ลองอีกครั้ง');console.error(e)}
+}
+function showReady(){
+  $('#readyTitle').textContent=KIND_TXT[ready.kind]+' พร้อมแล้ว';
+  $('#readyName').textContent=ready.name+' · '+Math.max(1,Math.round(ready.blob.size/1024))+' KB';
+  const img=$('#imgOut');if(ready.preview){img.src=ready.preview;img.style.display='block';$('#imgHint').style.display='block'}else{img.removeAttribute('src');img.style.display='none';$('#imgHint').style.display='none'}
+  $('#readySheet').classList.add('on');
+}
+async function shareFile(f){
+  try{
+    const file=new File([f.blob],f.name,{type:MIME[f.kind]});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:f.name});return true}
+  }catch(e){if(e&&e.name==='AbortError')return false}
+  const dl=await getDownloads();
+  if(dl){try{await dl.save({filename:f.name,data:f.blob});toast('ถ้ามีเมนูแชร์ขึ้นมา เลือก LINE ได้เลย · ถ้าไม่มี ไฟล์ถูกบันทึกในเครื่องแล้ว แนบใน LINE ได้');return true}
+    catch(e){const c=e&&e.code;if(c==='declined'){toast('ยกเลิกแล้ว');return false}if(c==='rate_limited'){toast('รอสักครู่แล้วลองอีกครั้ง');return false}}}
+  const ok=await saveFile(f.name,f.blob);if(ok)toast('บันทึกไฟล์ไว้ในโฟลเดอร์ดาวน์โหลดแล้ว แนบใน LINE ได้');return ok;
+}
+$('#readyShare').addEventListener('click',()=>{if(ready)shareFile(ready)});
+$('#readySave').addEventListener('click',()=>{if(ready)saveFile(ready.name,ready.blob)});
+function openLine(){$('#lineText').href='https://line.me/R/share?text='+encodeURIComponent(buildText());$('#lineSheet').classList.add('on')}
+document.querySelectorAll('[data-linefile]').forEach(b=>b.addEventListener('click',async()=>{
+  $('#lineSheet').classList.remove('on');
+  try{busy(true);ready=await makeFile(b.dataset.linefile);busy(false);showReady()}
+  catch(e){busy(false);toast('สร้างไฟล์ไม่สำเร็จ ลองอีกครั้ง');console.error(e)}
+}));
+$('#lineText').addEventListener('click',()=>{$('#lineSheet').classList.remove('on')});
+function buildText(){
+  const d=doc(),c=calc(d);let n=0;const L=[d.title];if(d.budget)L.push(`(${d.budget})`);L.push('');
+  d.groups.forEach(g=>{const f=g.items.filter(isFilled);if(!f.length)return;if(String(g.name).trim())L.push('【'+g.name+'】');
+    f.forEach(it=>{n++;L.push(`${n}. ${it.name} ${fmt(num(it.qty))} ${it.unit} × ${fmt(num(it.price))} = ${fmt(itemTotal(it))} บาท${it.note?' ('+it.note+')':''}`)});
+    if(d.showSub&&d.groups.length>1)L.push(`   รวม${g.name||'หมวดนี้'} ${fmt(c.subs[g.id])} บาท`)});
+  L.push('',`รวม ${c.count} รายการ เป็นเงิน ${fmt(c.total)} บาท`);if(d.showBaht)L.push(`(${bahtText(c.total)})`);
+  return L.join('\n');
+}
+async function copyText(){
+  const text=buildText();
+  try{await navigator.clipboard.writeText(text);toast('คัดลอกแล้ว นำไปวางใน LINE ได้เลย')}
+  catch(e){const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+    let ok=false;try{ok=document.execCommand('copy')}catch(_){}ta.remove();toast(ok?'คัดลอกแล้ว นำไปวางใน LINE ได้เลย':'คัดลอกไม่ได้ในหน้าจอนี้')}
+}
+
+/* ---------- backup / restore ---------- */
+$('#backupBtn').addEventListener('click',()=>{
+  const d=new Date(),stamp=`${d.getDate()}-${d.getMonth()+1}-${d.getFullYear()+543}`;
+  saveFile(`สำรองข้อมูลประมาณการ ${stamp}.json`,new Blob([JSON.stringify(store)],{type:'application/json'}));
+});
+$('#restoreBtn').addEventListener('click',()=>$('#restoreFile').click());
+$('#restoreFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const data=JSON.parse(await f.text());if(!data||!Array.isArray(data.docs))throw 0;
+    let added=0;data.docs.forEach(x=>{if(x&&Array.isArray(x.groups)){const i=store.docs.findIndex(y=>y.id===x.id);if(i>=0)store.docs[i]=x;else store.docs.push(x);added++}});
+    if(!added)throw 0;store.cur=data.docs[0].id;persist();refreshAll();toast(`กู้คืนแล้ว ${added} ชุด`)}
+  catch(_){toast('ไฟล์นี้ไม่ใช่ไฟล์สำรองของแอปประมาณการ')}
+});
+
+/* ---------- install (PWA) ---------- */
+let installEvt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;$('#installBtn').hidden=false});
+$('#installBtn').addEventListener('click',async()=>{if(!installEvt)return;installEvt.prompt();try{await installEvt.userChoice}catch(_){}installEvt=null;$('#installBtn').hidden=true});
+window.addEventListener('appinstalled',()=>{$('#installBtn').hidden=true;toast('ติดตั้งแอปแล้ว เปิดได้จากหน้าจอโทรศัพท์')});
+if('serviceWorker' in navigator&&location.protocol==='https:'){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+
+async function buildXlsx(){
+  const d=doc(),c=calc(d);
+  const wb=new ExcelJS.Workbook();wb.creator='แอพประมาณการ';
+  const ws=wb.addWorksheet('Sheet1',{pageSetup:{paperSize:9,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,horizontalCentered:true,
+    margins:{left:0.5,right:0.4,top:0.6,bottom:0.6,header:0.3,footer:0.3}}});
+  ws.columns=[{width:8.9},{width:35.1},{width:8.9},{width:8.9},{width:10.9},{width:11},{width:11.7}];
+  const F={name:'TH SarabunPSK',size:16},FB={name:'TH SarabunPSK',size:16,bold:true};
+  const thin={style:'thin'},BOX={top:thin,left:thin,bottom:thin,right:thin};
+  const anyDec=d.groups.some(g=>g.items.some(it=>isFilled(it)&&(!Number.isInteger(num(it.price))||!Number.isInteger(itemTotal(it)))));
+  const NF=anyDec?'#,##0.00':'#,##0';
+  const QF=d.groups.some(g=>g.items.some(it=>!Number.isInteger(num(it.qty))))?'#,##0.##':'#,##0';
+
+  ws.mergeCells('A1:G1');const t=ws.getCell('A1');t.value=d.title;t.font={name:'TH SarabunPSK',size:18,bold:true};t.alignment={horizontal:'center',vertical:'middle',wrapText:true};
+  ws.getRow(1).height=Math.max(23.4,Math.ceil(String(d.title).length/70)*23.4);
+  ['A2:A3','B2:B3','C2:C3','D2:D3','E2:F2','G2:G3'].forEach(r=>ws.mergeCells(r));
+  const hd={A2:'ลำดับ',B2:'รายการ',C2:'หน่วยนับ',D2:'จำนวน',E2:d.budget,G2:'หมายเหตุ',E3:'ราคา/หน่วย',F3:'ราคา/รวม'};
+  for(const k in hd)ws.getCell(k).value=hd[k];
+  for(let r=2;r<=3;r++){ws.getRow(r).height=29.4;for(let col=1;col<=7;col++){const cl=ws.getCell(r,col);cl.font=FB;cl.alignment={horizontal:'center',vertical:'middle'};cl.border=BOX}}
+
+  let r=4,n=0;const itemRows=[];
+  d.groups.forEach(g=>{
+    const filled=g.items.filter(isFilled);const start=r;
+    if(String(g.name).trim()){ws.getCell(r,2).value=g.name;styleRow(r);ws.getCell(r,2).font=FB;ws.getCell(r,2).alignment={horizontal:'center',vertical:'middle'};r++}
+    const first=r;
+    filled.forEach(it=>{n++;const row=ws.getRow(r);
+      row.getCell(1).value=n;row.getCell(2).value=it.name;row.getCell(3).value=it.unit;
+      row.getCell(4).value=it.qty===''?null:num(it.qty);row.getCell(5).value=it.price===''?null:num(it.price);
+      row.getCell(6).value={formula:`D${r}*E${r}`,result:itemTotal(it)};row.getCell(7).value=it.note||null;
+      styleRow(r);row.getCell(1).alignment={horizontal:'center',vertical:'middle'};row.getCell(3).alignment={horizontal:'center',vertical:'middle'};
+      row.getCell(4).alignment={horizontal:'center',vertical:'middle'};row.getCell(7).alignment={horizontal:'center',vertical:'middle',wrapText:true};
+      row.getCell(2).alignment={vertical:'middle',wrapText:true};
+      row.getCell(4).numFmt=QF;row.getCell(5).numFmt=NF;row.getCell(6).numFmt=NF;itemRows.push(r);r++});
+    if(d.showSub&&d.groups.length>1){ws.mergeCells(r,1,r,5);const cl=ws.getCell(r,1);cl.value='รวม'+(g.name||'หมวดนี้');styleRow(r);cl.font=FB;cl.alignment={horizontal:'right',vertical:'middle'};
+      const sc=ws.getCell(r,6);sc.value=filled.length?{formula:`SUM(F${first}:F${r-1})`,result:c.subs[g.id]}:0;sc.numFmt=NF;sc.font=FB;r++}
+  });
+  ws.mergeCells(r,1,r,5);const tl=ws.getCell(r,1);tl.value=`รวม ${c.count} รายการ เป็นเงิน`;styleRow(r);tl.font=FB;tl.alignment={horizontal:'right',vertical:'middle'};
+  const tc=ws.getCell(r,6);const hasSub=d.showSub&&d.groups.length>1;
+  tc.value=itemRows.length?{formula:hasSub?`SUMPRODUCT(F4:F${r-1},--ISNUMBER(A4:A${r-1}))`:`SUM(F4:F${r-1})`,result:c.total}:0;
+  tc.numFmt=NF;tc.font=FB;r++;
+  if(d.showBaht){ws.mergeCells(r,1,r,7);const b=ws.getCell(r,1);b.value=`( ${bahtText(c.total)} )`;styleRow(r);b.font=FB;b.alignment={horizontal:'center',vertical:'middle'};r++}
+  if(d.showSign&&d.signers.length){r+=2;
+    d.signers.forEach(s=>{
+      const lines=[`(ลงชื่อ)..............................................${s.label||''}`,`( ${s.name||'..............................................'} )`];if(s.pos)lines.push(s.pos);
+      lines.forEach(txt=>{ws.mergeCells(r,2,r,7);const cl=ws.getCell(r,2);cl.value=txt;cl.font=F;cl.alignment={horizontal:'right',vertical:'middle',indent:1};r++});r++});
+  }
+  function styleRow(rr){for(let col=1;col<=7;col++){const cl=ws.getCell(rr,col);cl.font=F;cl.border=BOX;if(!cl.alignment)cl.alignment={vertical:'middle'}}}
+  const buf=await wb.xlsx.writeBuffer();
+  return new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+
+/* ---------- init ---------- */
+renderDocSel();renderEditor();
+})();
+</script>
+</body>
+</html>
